@@ -1,6 +1,6 @@
 # 0011. Analyzer and engine refinements from building M1
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Amends: ADR-0003, ADR-0008, ADR-0010
 

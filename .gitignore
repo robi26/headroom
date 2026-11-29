@@ -16,3 +16,7 @@ src/Headroom.Web/wwwroot/js/
 .vscode/*
 !.vscode/extensions.json
 .DS_Store
+
+# Browser smoke test output
+tests/e2e/artifacts/
+tests/e2e/.profiles/

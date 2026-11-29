@@ -21,6 +21,16 @@ The first build runs `npm ci` in `src/audio-engine` and bundles it into `src/Hea
 
 The component playground with design tokens and an audio-engine smoke test is at `/playground`.
 
+### Browser smoke test
+
+Unit tests run against fakes. `tests/e2e/run.sh` checks the real thing in headless Firefox: JS interop, the AudioWorklet limiter, audio levels at the output, canvas drawing, IndexedDB, and changes going both ways between the TypeScript widgets and .NET. It needs a built app, Firefox and geckodriver, and runs in CI after the unit tests.
+
+```sh
+dotnet build && tests/e2e/run.sh
+```
+
+Screenshots and logs go to `tests/e2e/artifacts/`.
+
 On Linux, `dotnet watch` may stop with "The configured user limit (128) on the number of inotify instances has been reached". Raise the limit once:
 
 ```sh
@@ -35,4 +45,5 @@ Or run without inotify (more CPU): `DOTNET_USE_POLLING_FILE_WATCHER=1 dotnet wat
 | `src/Headroom.Core` | Domain logic: frequencies, processor specs, later exercises and scoring |
 | `src/Headroom.Web` | Blazor WebAssembly PWA: pages, components, styling |
 | `src/audio-engine` | TypeScript Web Audio engine |
-| `tests/` | xUnit and bUnit tests |
+| `tests/` | xUnit and bUnit tests; `tests/e2e` browser smoke test |
+| `src/Headroom.Web/wwwroot/fonts` | Self-hosted Sora, Inter and JetBrains Mono (SIL Open Font License 1.1) |
