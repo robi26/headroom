@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EQ playground</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#101318}
+a{color:#F2A53A}a:hover{color:#FFC06A}
+.disp{font-family:Sora,Inter,system-ui,sans-serif}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.label{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#8C96A8;font-weight:600}
+.nav{color:#A3ACBA;text-decoration:none;font-size:14px;font-weight:500;padding:8px 14px;border-radius:8px}
+.nav:hover{color:#E6E9EF;background:#1A1F27}
+.nav.on{color:#E6E9EF;background:#1E232C}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#A3ACBA;border:1px solid #2A303B;border-radius:999px;padding:6px 12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;font:600 14px Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer;border:1px solid #2F3643;background:#1E232C;color:#E6E9EF}
+.btn:hover{background:#252B35;color:#E6E9EF}
+.btn.primary{background:#F2A53A;border-color:#F2A53A;color:#17120A}
+.btn.primary:hover{background:#FFB650;color:#17120A}
+.pill{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #2A303B;background:transparent;color:#A3ACBA;font:500 13px Inter,system-ui,sans-serif;cursor:pointer}
+.pill:hover{color:#E6E9EF;border-color:#3A4352}
+.pill[aria-pressed="true"]{background:#E6E9EF;border-color:#E6E9EF;color:#101318}
+.seg{display:inline-flex;padding:3px;border-radius:12px;background:#0C0F13;border:1px solid #262C36}
+.seg button{min-height:38px;padding:0 14px;border:0;border-radius:9px;background:transparent;color:#A3ACBA;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.seg button[aria-pressed="true"]{background:#232934;color:#E6E9EF}
+.card{background:#161A21;border:1px solid #242A34;border-radius:16px}
+.band{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:12px;border:1px solid #242A34;background:#13171D;color:#E6E9EF;text-align:left;cursor:pointer;font-family:Inter,system-ui,sans-serif}
+.band:hover{border-color:#3A4352}
+.band[aria-pressed="true"]{border-color:#F2A53A;background:#1B1810}
+.addband{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:84px;padding:12px 14px;border-radius:12px;border:1px dashed #3A4352;background:transparent;color:#A3ACBA;cursor:pointer;font:600 14px Inter,system-ui,sans-serif}
+.addband:hover{border-color:#F2A53A;color:#E6E9EF}
+.btn.ghost{background:transparent;border-color:#2F3643;color:#A3ACBA;min-height:38px;font-size:13px}
+.btn.ghost:hover{color:#E6E9EF;background:#1E232C}
+.btn.ghost[disabled]{color:#5C6677;border-color:#232934;cursor:not-allowed;background:transparent}
+.node{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:transparent;cursor:grab;display:flex;align-items:center;justify-content:center}
+input[type=range]{width:100%;accent-color:#F2A53A;height:28px;margin:0}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #6CA6E8;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #E6E9EF; background: #101318; min-height: 100%">
+
+<header style="display: flex; align-items: center; gap: 28px; flex-wrap: wrap; padding: 14px max(16px, 3vw); border-bottom: 1px solid #222832; background: #0C0F13">
+<a href="Main.dc.html" aria-label="Headroom home" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #E6E9EF">
+<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><line x1="2" y1="4" x2="24" y2="4" stroke="#F2A53A" stroke-width="1.5" stroke-dasharray="2 2"></line><rect x="3" y="14" width="4" height="10" rx="1" fill="#6CA6E8"></rect><rect x="11" y="9" width="4" height="15" rx="1" fill="#E6E9EF"></rect><rect x="19" y="12" width="4" height="12" rx="1" fill="#6CA6E8"></rect></svg>
+<span class="disp" style="font-weight: 600; font-size: 18px; letter-spacing: -0.01em">Headroom</span>
+</a>
+<nav aria-label="Main" style="display: flex; gap: 4px; flex-wrap: wrap">
+<a class="nav" href="Main.dc.html">Home</a>
+<a class="nav on" href="Explore.dc.html" aria-current="page">Explore</a>
+<a class="nav" href="Exercise.dc.html">Train</a>
+<a class="nav" href="Stats.dc.html">Progress</a>
+</nav>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 12px">
+<span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 14v-2a9 9 0 0 1 18 0v2"></path><rect x="3" y="14" width="4" height="7" rx="1.5"></rect><rect x="17" y="14" width="4" height="7" rx="1.5"></rect></svg>Headphones · level set</span>
+</div>
+</header>
+
+<main style="max-width: 1400px; margin: 0 auto; padding: 28px max(16px, 3vw) 64px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+<div style="flex: 999 1 760px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span class="label">Explore · Parametric EQ</span>
+<h1 class="disp" style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">EQ playground</h1>
+</div>
+<div role="group" aria-label="Source" style="display: flex; gap: 8px; flex-wrap: wrap">
+<sc-for list="{{ sources }}" as="s" hint-placeholder-count="5"><button class="pill" aria-pressed="{{ s.pressed }}" onClick="{{ s.pick }}">{{ s.name }}</button></sc-for>
+<button class="pill" aria-label="Add your own track">+ My track</button>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<button class="btn primary" onClick="{{ togglePlay }}" aria-label="{{ playLabel }}" style="width: 52px; padding: 0">
+<sc-if value="{{ playing }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg></sc-if>
+<sc-if value="{{ paused }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"></path></svg></sc-if>
+</button>
+<div class="seg" role="group" aria-label="Monitor">
+<button aria-pressed="{{ abA }}" onClick="{{ pickA }}"><span style="width: 8px; height: 8px; border-radius: 50%; background: #6CA6E8"></span>A · Original</button>
+<button aria-pressed="{{ abB }}" onClick="{{ pickB }}"><span style="width: 8px; height: 8px; border-radius: 50%; background: #F2A53A"></span>B · With EQ</button>
+</div>
+<button class="pill" aria-pressed="{{ matchPressed }}" onClick="{{ toggleMatch }}">Level match {{ matchState }}</button>
+<span class="mono" style="font-size: 12px; color: #8C96A8">{{ matchNote }}</span>
+</div>
+
+<section class="card" aria-label="Spectrum and EQ curve" style="padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+<div style="display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: #A3ACBA">
+<span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 14px; height: 10px; border-radius: 2px; background: rgba(242, 165, 58, 0.35)"></span>B spectrum</span>
+<span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 14px; height: 2px; background: #6CA6E8"></span>A spectrum</span>
+<span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 14px; height: 3px; border-radius: 2px; background: #F2A53A"></span>EQ curve</span>
+</div>
+<span class="mono" style="font-size: 12px; color: #8C96A8">1/6 oct smoothing · tilt +3 dB/oct · peak hold</span>
+</div>
+
+<div style="position: relative; height: 380px; border-radius: 10px; background: #0D1015; overflow: hidden">
+<svg width="100%" height="380" viewBox="0 0 1000 380" preserveAspectRatio="none" aria-hidden="true" style="display: block; position: absolute; inset: 0">
+<sc-for list="{{ gridX }}" as="g" hint-placeholder-count="10"><line x1="{{ g.x }}" y1="0" x2="{{ g.x }}" y2="380" stroke="#1B2029" stroke-width="1" vector-effect="non-scaling-stroke"></line></sc-for>
+<sc-for list="{{ gridY }}" as="g" hint-placeholder-count="5"><line x1="0" y1="{{ g.y }}" x2="1000" y2="{{ g.y }}" stroke="{{ g.stroke }}" stroke-width="1" vector-effect="non-scaling-stroke"></line></sc-for>
+<path d="{{ specB }}" fill="#F2A53A" fill-opacity="0.16" stroke="#F2A53A" stroke-opacity="0.35" stroke-width="1" vector-effect="non-scaling-stroke"></path>
+<path d="{{ specA }}" fill="none" stroke="#6CA6E8" stroke-opacity="0.9" stroke-width="1.5" vector-effect="non-scaling-stroke"></path>
+<path d="{{ selCurve }}" fill="none" stroke="#F2A53A" stroke-opacity="0.55" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"></path>
+<path d="{{ sumCurve }}" fill="none" stroke="#F2A53A" stroke-width="3" vector-effect="non-scaling-stroke"></path>
+</svg>
+<sc-for list="{{ dbLabels }}" as="d" hint-placeholder-count="5"><span class="mono" style="{{ d.style }}">{{ d.text }}</span></sc-for>
+<sc-for list="{{ nodes }}" as="n" hint-placeholder-count="5">
+<button class="node" style="{{ n.pos }}" onClick="{{ n.pick }}" aria-label="{{ n.aria }}"><span class="mono" style="{{ n.dot }}">{{ n.num }}</span></button>
+</sc-for>
+</div>
+<div style="position: relative; height: 18px" aria-hidden="true">
+<sc-for list="{{ freqLabels }}" as="f" hint-placeholder-count="10"><span class="mono" style="{{ f.style }}">{{ f.text }}</span></sc-for>
+</div>
+</section>
+
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: -6px">
+<span class="label">Bands</span>
+<span class="mono" style="font-size: 12px; color: #8C96A8">{{ bandCount }} of 5</span>
+</div>
+<div role="group" aria-label="Bands" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{ nodes }}" as="n" hint-placeholder-count="5">
+<button class="band" aria-pressed="{{ n.pressed }}" onClick="{{ n.pick }}">
+<span style="display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%"><span class="label">{{ n.num }} · {{ n.typeName }}</span></span>
+<span class="mono" style="font-size: 16px; font-weight: 500">{{ n.freqText }}</span>
+<span class="mono" style="font-size: 13px; color: #A3ACBA">{{ n.gainText }} · {{ n.qText }}</span>
+</button>
+</sc-for>
+<sc-if value="{{ canAdd }}" hint-placeholder-val="{{ true }}">
+<button class="addband" onClick="{{ addBand }}" aria-label="Add a band"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add band</button>
+</sc-if>
+</div>
+
+<section class="card" aria-label="Selected band" style="padding: 20px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+<h2 class="disp" style="margin: 0; font-size: 18px; font-weight: 600">Band {{ selNum }}</h2>
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<div class="seg" role="group" aria-label="Filter type">
+<sc-for list="{{ types }}" as="t" hint-placeholder-count="3"><button aria-pressed="{{ t.pressed }}" onClick="{{ t.pick }}">{{ t.name }}</button></sc-for>
+</div>
+<sc-if value="{{ canRemove }}" hint-placeholder-val="{{ true }}"><button class="btn ghost" onClick="{{ removeBand }}">Remove band</button></sc-if>
+<sc-if value="{{ lastBand }}" hint-placeholder-val="{{ false }}"><button class="btn ghost" disabled title="An EQ keeps at least one band">Remove band</button></sc-if>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 22px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; gap: 8px"><label for="freq" class="label">Frequency</label><span class="mono" style="font-size: 14px">{{ selFreq }}</span></div>
+<input id="freq" type="range" min="0" max="1000" step="1" value="{{ fVal }}" onChange="{{ onFreq }}" aria-valuetext="{{ selFreq }}">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; gap: 8px"><label for="gain" class="label">Gain</label><span class="mono" style="font-size: 14px">{{ selGain }}</span></div>
+<input id="gain" type="range" min="-18" max="18" step="0.5" value="{{ gVal }}" onChange="{{ onGain }}" aria-valuetext="{{ selGain }}">
+</div>
+<sc-if value="{{ isBell }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; gap: 8px"><label for="q" class="label">Q</label><span class="mono" style="font-size: 14px">{{ selQ }} <span style="color: #8C96A8">≈ {{ selBw }}</span></span></div>
+<input id="q" type="range" min="0" max="100" step="1" value="{{ qVal }}" onChange="{{ onQ }}" aria-valuetext="{{ selQ }}">
+</div>
+</sc-if>
+<sc-if value="{{ isShelf }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px; justify-content: center">
+<span class="label">Slope</span>
+<span style="font-size: 14px; color: #A3ACBA; line-height: 1.5">Shelf with slope S = 1, the steepest without overshoot.</span>
+</div>
+</sc-if>
+</div>
+</section>
+</div>
+
+<aside style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+
+<section class="card" aria-label="Guided experiment" style="padding: 22px; display: flex; flex-direction: column; gap: 16px">
+<span class="label" style="color: #F2A53A">Guided experiment · step {{ step }} of 4</span>
+<h2 class="disp" style="margin: 0; font-size: 20px; font-weight: 600">Sweep a narrow boost</h2>
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{ steps }}" as="s" hint-placeholder-count="4">
+<li style="display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; align-items: start">
+<span class="mono" style="{{ s.badge }}">{{ s.mark }}</span>
+<span style="{{ s.textStyle }}">{{ s.text }}</span>
+</li>
+</sc-for>
+</ol>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<button class="btn" onClick="{{ prevStep }}">Back</button>
+<button class="btn primary" onClick="{{ nextStep }}">Next step</button>
+</div>
+</section>
+
+<section class="card" aria-label="What Q does" style="padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<span class="label">What you're changing</span>
+<h2 class="disp" style="margin: 0; font-size: 17px; font-weight: 600">Q sets how wide the band is</h2>
+<p style="margin: 0; font-size: 14px; color: #A3ACBA; line-height: 1.55">A high Q affects a narrow slice of the spectrum and sounds like a resonance. A low Q changes the tone of a whole region.</p>
+<table class="mono" style="border-collapse: collapse; font-size: 13px; width: 100%">
+<thead><tr><th scope="col" style="text-align: left; padding: 6px 0; color: #8C96A8; font-weight: 500; border-bottom: 1px solid #262C36">Q</th><th scope="col" style="text-align: right; padding: 6px 0; color: #8C96A8; font-weight: 500; border-bottom: 1px solid #262C36">Bandwidth</th></tr></thead>
+<tbody>
+<tr><td style="padding: 6px 0; border-bottom: 1px solid #1E232C">0.67</td><td style="padding: 6px 0; text-align: right; border-bottom: 1px solid #1E232C">2 octaves</td></tr>
+<tr><td style="padding: 6px 0; border-bottom: 1px solid #1E232C">1.41</td><td style="padding: 6px 0; text-align: right; border-bottom: 1px solid #1E232C">1 octave</td></tr>
+<tr><td style="padding: 6px 0; border-bottom: 1px solid #1E232C">4.32</td><td style="padding: 6px 0; text-align: right; border-bottom: 1px solid #1E232C">1/3 octave</td></tr>
+<tr><td style="padding: 6px 0">8.65</td><td style="padding: 6px 0; text-align: right">1/6 octave</td></tr>
+</tbody>
+</table>
+</section>
+
+</aside>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var self = this, st = this.state || {};
+    var FS = 48000, LMIN = Math.log10(20), LMAX = Math.log10(20000), H = 380, MID = 190, PXDB = 9;
+    var DEFAULT = [
+      { type: 'lowshelf', freq: 80, gain: 2, q: 0.71 },
+      { type: 'bell', freq: 250, gain: -3, q: 1.41 },
+      { type: 'bell', freq: 1200, gain: 9, q: 8 },
+      { type: 'highshelf', freq: 10000, gain: 1.5, q: 0.71 }
+    ];
+    var bands = st.bands || DEFAULT, sel = Math.min(st.sel == null ? 2 : st.sel, bands.length - 1);
+    var MAXB = 5, MINB = 1;
+    var src = st.src || 'vocal', ab = st.ab || 'B', playing = st.playing == null ? true : st.playing;
+    var match = st.match == null ? true : st.match, step = st.step || 2;
+
+    function xOf(f) { return (Math.log10(f) - LMIN) / (LMAX - LMIN); }
+    function coeffs(b) {
+      var A = Math.pow(10, b.gain / 40), w0 = 2 * Math.PI * b.freq / FS, c = Math.cos(w0), s = Math.sin(w0);
+      if (b.type === 'bell') {
+        var al = s / (2 * b.q);
+        return [1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A];
+      }
+      var sa = 2 * Math.sqrt(A) * (s / 2 * Math.SQRT2);
+      if (b.type === 'lowshelf') return [A * ((A + 1) - (A - 1) * c + sa), 2 * A * ((A - 1) - (A + 1) * c), A * ((A + 1) - (A - 1) * c - sa), (A + 1) + (A - 1) * c + sa, -2 * ((A - 1) + (A + 1) * c), (A + 1) + (A - 1) * c - sa];
+      return [A * ((A + 1) + (A - 1) * c + sa), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - sa), (A + 1) - (A - 1) * c + sa, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - sa];
+    }
+    function mag(k, f) {
+      var w = 2 * Math.PI * f / FS, c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+      var nr = k[0] + k[1] * c1 + k[2] * c2, ni = -(k[1] * s1 + k[2] * s2);
+      var dr = k[3] + k[4] * c1 + k[5] * c2, di = -(k[4] * s1 + k[5] * s2);
+      return 10 * Math.log10((nr * nr + ni * ni) / (dr * dr + di * di));
+    }
+    function g(x, c, w) { var d = Math.log2(x / c); return Math.exp(-(d * d) / w); }
+    function base(f, lx) {
+      var j = 2.0 * Math.sin(13.1 * lx) + 1.3 * Math.sin(37.7 * lx + 1) + 0.8 * Math.sin(91 * lx + 2) + 0.5 * Math.sin(211 * lx + 0.5);
+      if (src === 'pink') return -30 + j * 0.5;
+      if (src === 'vocal') return -32 + j + (f < 150 ? -16 * Math.log2(150 / f) : 0) + (f > 7000 ? -9 * Math.log2(f / 7000) : 0) + 5 * g(f, 300, 1.2) + 4 * g(f, 3000, 0.6);
+      if (src === 'drums') return -27 + j + 8 * g(f, 60, 0.8) + 5 * g(f, 6000, 1.5) - 5 * g(f, 600, 1.2);
+      return -28 + j * 0.8 + 3 * g(f, 90, 1) + (f > 10000 ? -6 * Math.log2(f / 10000) : 0);
+    }
+    function fmtHz(f) {
+      if (f < 1000) return Math.round(f) + ' Hz';
+      return (f / 1000).toFixed(f >= 10000 ? 1 : 2).replace(/\.?0+$/, '') + ' kHz';
+    }
+    function fmtDb(v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + ' dB'; }
+    function yS(db) { return Math.max(0, Math.min(H, (6 - db) / 72 * H)); }
+
+    var ks = bands.map(coeffs), N = 220, sum = '', selC = '', sA = 'M0,' + H, sB = 'M0,' + H, pA = 0, pB = 0;
+    for (var i = 0; i <= N; i++) {
+      var lx = i / N, f = Math.pow(10, LMIN + lx * (LMAX - LMIN)), tot = 0;
+      for (var k = 0; k < ks.length; k++) tot += mag(ks[k], f);
+      var one = mag(ks[sel], f), b0 = base(f, lx), x = (lx * 1000).toFixed(1);
+      sum += (i ? ' L' : 'M') + x + ',' + (MID - tot * PXDB).toFixed(1);
+      selC += (i ? ' L' : 'M') + x + ',' + (MID - one * PXDB).toFixed(1);
+      sA += ' L' + x + ',' + yS(b0).toFixed(1);
+      sB += ' L' + x + ',' + yS(b0 + tot).toFixed(1);
+      pA += Math.pow(10, b0 / 10); pB += Math.pow(10, (b0 + tot) / 10);
+    }
+    sB += ' L1000,' + H + ' Z';
+    var comp = -10 * Math.log10(pB / pA);
+
+    function setBand(key, val) {
+      var nb = bands.map(function (b) { return Object.assign({}, b); });
+      nb[sel][key] = val;
+      self.setState({ bands: nb });
+    }
+    var cur = bands[sel];
+    function addBand() {
+      if (bands.length >= MAXB) return;
+      var fs = bands.map(function (b) { return Math.log10(b.freq); }).concat([LMIN, LMAX]).sort(function (a, b) { return a - b; });
+      var best = 0, at = 3;
+      for (var q = 1; q < fs.length; q++) if (fs[q] - fs[q - 1] > best) { best = fs[q] - fs[q - 1]; at = (fs[q] + fs[q - 1]) / 2; }
+      var nb = bands.concat([{ type: 'bell', freq: Math.round(Math.pow(10, at)), gain: 0, q: 1.41 }]);
+      nb.sort(function (a, b) { return a.freq - b.freq; });
+      var added = nb.findIndex(function (b) { return b.gain === 0 && b.freq === Math.round(Math.pow(10, at)); });
+      self.setState({ bands: nb, sel: added });
+    }
+    function removeBand() {
+      if (bands.length <= MINB) return;
+      var nb = bands.filter(function (b, i) { return i !== sel; });
+      self.setState({ bands: nb, sel: Math.max(0, sel - 1) });
+    }
+    var centers = [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+    var cn = ['31.5', '63', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
+    var typeNames = { lowshelf: 'Low shelf', bell: 'Bell', highshelf: 'High shelf' };
+    var bw = 2 / Math.LN2 * Math.asinh(1 / (2 * cur.q));
+    var stepTexts = [
+      'Pick the Vocal source and press play.',
+      'Set band 3 to +9 dB with Q 8. That is about 1/6 octave wide.',
+      'Drag the frequency slowly from 200 Hz to 5 kHz. Where does the voice sound nasal, where harsh?',
+      'Switch to A and back. Then halve the gain: can you still hear where it is?'
+    ];
+
+    return {
+      sources: [['pink', 'Pink noise'], ['drums', 'Drums'], ['vocal', 'Vocal'], ['mix', 'Full mix']].map(function (s) {
+        return { name: s[1], pressed: String(src === s[0]), pick: function () { self.setState({ src: s[0] }); } };
+      }),
+      playing: playing, paused: !playing, playLabel: playing ? 'Pause' : 'Play',
+      togglePlay: function () { self.setState({ playing: !playing }); },
+      abA: String(ab === 'A'), abB: String(ab === 'B'),
+      pickA: function () { self.setState({ ab: 'A' }); }, pickB: function () { self.setState({ ab: 'B' }); },
+      matchPressed: String(match), matchState: match ? 'on' : 'off',
+      toggleMatch: function () { self.setState({ match: !match }); },
+      matchNote: match ? 'B ' + fmtDb(Math.round(comp * 10) / 10) + ' to match A' : 'B is ' + fmtDb(Math.round(-comp * 10) / 10) + ' vs A',
+      gridX: centers.map(function (c) { return { x: (xOf(c) * 1000).toFixed(1) }; }),
+      gridY: [-12, -6, 0, 6, 12].map(function (d) { return { y: MID - d * PXDB, stroke: d === 0 ? '#2C3440' : '#191E26' }; }),
+      dbLabels: [12, 6, 0, -6, -12].map(function (d) {
+        return { text: (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d), style: 'position: absolute; right: 8px; top: ' + ((MID - d * PXDB) / H * 100) + '%; transform: translateY(-50%); font-size: 11px; color: #6F7A8C' };
+      }),
+      freqLabels: centers.map(function (c, i) {
+        return { text: cn[i], style: 'position: absolute; top: 0; left: ' + (xOf(c) * 100) + '%; transform: translateX(-50%); font-size: 11px; color: #8C96A8' };
+      }),
+      specA: sA, specB: sB, sumCurve: sum, selCurve: selC,
+      nodes: bands.map(function (b, i) {
+        var on = i === sel;
+        var top = Math.max(4, Math.min(96, (MID - b.gain * PXDB) / H * 100));
+        return {
+          num: i + 1,
+          pressed: String(on),
+          typeName: typeNames[b.type],
+          freqText: fmtHz(b.freq),
+          gainText: fmtDb(b.gain),
+          qText: b.type === 'bell' ? 'Q ' + b.q.toFixed(2) : 'S 1.0',
+          aria: 'Band ' + (i + 1) + ', ' + typeNames[b.type] + ', ' + fmtHz(b.freq) + ', ' + fmtDb(b.gain),
+          pos: 'left: ' + (xOf(b.freq) * 100) + '%; top: ' + top + '%',
+          dot: on
+            ? 'width: 30px; height: 30px; border-radius: 50%; background: #F2A53A; color: #17120A; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 6px rgba(242, 165, 58, 0.18)'
+            : 'width: 26px; height: 26px; border-radius: 50%; background: #1E232C; border: 1.5px solid #A3ACBA; color: #E6E9EF; font-size: 12px; display: flex; align-items: center; justify-content: center',
+          pick: function () { self.setState({ sel: i }); }
+        };
+      }),
+      selNum: sel + 1,
+      bandCount: bands.length,
+      canAdd: bands.length < MAXB,
+      canRemove: bands.length > MINB,
+      lastBand: bands.length <= MINB,
+      addBand: addBand,
+      removeBand: removeBand,
+      types: [['lowshelf', 'Low shelf'], ['bell', 'Bell'], ['highshelf', 'High shelf']].map(function (t) {
+        return { name: t[1], pressed: String(cur.type === t[0]), pick: function () { setBand('type', t[0]); } };
+      }),
+      isBell: cur.type === 'bell', isShelf: cur.type !== 'bell',
+      selFreq: fmtHz(cur.freq), selGain: fmtDb(cur.gain), selQ: cur.q.toFixed(2),
+      selBw: (bw >= 1 ? bw.toFixed(1) : bw.toFixed(2)) + ' oct',
+      fVal: Math.round(Math.log(cur.freq / 20) / Math.log(1000) * 1000),
+      gVal: cur.gain,
+      qVal: Math.round(Math.log(cur.q / 0.3) / Math.log(40) * 100),
+      onFreq: function (e) { setBand('freq', 20 * Math.pow(1000, Number(e.target.value) / 1000)); },
+      onGain: function (e) { setBand('gain', Number(e.target.value)); },
+      onQ: function (e) { setBand('q', 0.3 * Math.pow(40, Number(e.target.value) / 100)); },
+      step: step,
+      steps: stepTexts.map(function (t, i) {
+        var n = i + 1, done = n < step, now = n === step;
+        return {
+          text: t,
+          mark: done ? '✓' : String(n),
+          badge: 'width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; ' + (now ? 'background: #F2A53A; color: #17120A; font-weight: 600' : done ? 'background: #1F2A25; color: #3FC1A5' : 'border: 1px solid #2F3643; color: #8C96A8'),
+          textStyle: 'font-size: 14px; line-height: 1.55; padding-top: 3px; color: ' + (now ? '#E6E9EF' : '#A3ACBA')
+        };
+      }),
+      nextStep: function () { self.setState({ step: Math.min(4, step + 1) }); },
+      prevStep: function () { self.setState({ step: Math.max(1, step - 1) }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

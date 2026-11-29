@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Headroom home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#101318}
+a{color:#F2A53A}a:hover{color:#FFC06A}
+.disp{font-family:Sora,Inter,system-ui,sans-serif}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.label{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#8C96A8;font-weight:600}
+.nav{color:#A3ACBA;text-decoration:none;font-size:14px;font-weight:500;padding:8px 14px;border-radius:8px}
+.nav:hover{color:#E6E9EF;background:#1A1F27}
+.nav.on{color:#E6E9EF;background:#1E232C}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#A3ACBA;border:1px solid #2A303B;border-radius:999px;padding:6px 12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;font:600 14px Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer;border:1px solid #2F3643;background:#1E232C;color:#E6E9EF}
+.btn:hover{background:#252B35;color:#E6E9EF}
+.btn.primary{background:#F2A53A;border-color:#F2A53A;color:#17120A}
+.btn.primary:hover{background:#FFB650;color:#17120A}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #6CA6E8;outline-offset:2px}
+.card{background:#161A21;border:1px solid #242A34;border-radius:16px}
+.exp{display:flex;flex-direction:column;gap:10px;padding:20px;text-decoration:none;color:#E6E9EF;border-radius:14px;border:1px solid #242A34;background:#13171D}
+.exp:hover{border-color:#3A4352;background:#171C23;color:#E6E9EF}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #E6E9EF; background: #101318; min-height: 100%">
+
+<header style="display: flex; align-items: center; gap: 28px; flex-wrap: wrap; padding: 14px max(16px, 3vw); border-bottom: 1px solid #222832; background: #0C0F13">
+<a href="Main.dc.html" aria-label="Headroom home" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #E6E9EF">
+<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><line x1="2" y1="4" x2="24" y2="4" stroke="#F2A53A" stroke-width="1.5" stroke-dasharray="2 2"></line><rect x="3" y="14" width="4" height="10" rx="1" fill="#6CA6E8"></rect><rect x="11" y="9" width="4" height="15" rx="1" fill="#E6E9EF"></rect><rect x="19" y="12" width="4" height="12" rx="1" fill="#6CA6E8"></rect></svg>
+<span class="disp" style="font-weight: 600; font-size: 18px; letter-spacing: -0.01em">Headroom</span>
+</a>
+<nav aria-label="Main" style="display: flex; gap: 4px; flex-wrap: wrap">
+<a class="nav on" href="Main.dc.html" aria-current="page">Home</a>
+<a class="nav" href="Explore.dc.html">Explore</a>
+<a class="nav" href="Exercise.dc.html">Train</a>
+<a class="nav" href="Stats.dc.html">Progress</a>
+</nav>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 12px">
+<span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 14v-2a9 9 0 0 1 18 0v2"></path><rect x="3" y="14" width="4" height="7" rx="1.5"></rect><rect x="17" y="14" width="4" height="7" rx="1.5"></rect></svg>Headphones · level set</span>
+</div>
+</header>
+
+<main style="max-width: 1320px; margin: 0 auto; padding: 44px max(16px, 3vw) 72px; display: flex; flex-direction: column; gap: 44px">
+
+<section style="display: flex; flex-direction: column; gap: 22px">
+<h1 class="disp" style="margin: 0; font-size: 34px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance">What do you want to work on?</h1>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 20px">
+
+<article class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<span class="label" style="color: #F2A53A">Explore</span>
+<span class="chip">Unscored</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h2 class="disp" style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em">Play with any setting and see what it does</h2>
+<p style="margin: 0; color: #A3ACBA; line-height: 1.55; max-width: 56ch">Shape a sound with an EQ of one to five bands while the spectrum and the curve follow every move. Switch between the original and your version at any time.</p>
+</div>
+<div style="position: relative; height: 150px; border-radius: 12px; background: #0E1116; border: 1px solid #20262F; overflow: hidden">
+<svg width="100%" height="150" viewBox="0 0 1000 150" preserveAspectRatio="none" aria-hidden="true" style="display: block">
+<sc-for list="{{ gridX }}" as="g" hint-placeholder-count="10"><line x1="{{ g.x }}" y1="0" x2="{{ g.x }}" y2="150" stroke="#1C222B" stroke-width="1" vector-effect="non-scaling-stroke"></line></sc-for>
+<line x1="0" y1="75" x2="1000" y2="75" stroke="#2A313C" stroke-width="1" vector-effect="non-scaling-stroke"></line>
+<path d="{{ miniSpec }}" fill="#F2A53A" fill-opacity="0.12" stroke="none"></path>
+<path d="{{ miniCurve }}" fill="none" stroke="#F2A53A" stroke-width="2.5" vector-effect="non-scaling-stroke"></path>
+</svg>
+</div>
+<div style="display: flex; gap: 12px; flex-wrap: wrap">
+<a class="btn primary" href="Explore.dc.html">Open EQ playground</a>
+<a class="btn" href="Explore.dc.html">Tone generator</a>
+</div>
+</article>
+
+<article class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<span class="label" style="color: #6CA6E8">Train</span>
+<span class="chip">7 of 10 today</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h2 class="disp" style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em">Continue: EQ boost/cut ID</h2>
+<p class="mono" style="margin: 0; color: #A3ACBA; font-size: 13px">Level 4 · octave bands · ±6 dB · boosts and cuts</p>
+</div>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{ exercises }}" as="ex" hint-placeholder-count="4">
+<li style="display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid #20262F">
+<span style="font-size: 14px">{{ ex.name }}</span>
+<span style="display: flex; align-items: center; gap: 10px">
+<span style="display: flex; gap: 3px" aria-hidden="true"><sc-for list="{{ ex.steps }}" as="s"><span style="{{ s.style }}"></span></sc-for></span>
+<span class="mono" style="font-size: 12px; color: #A3ACBA; min-width: 56px; text-align: right">Level {{ ex.level }}</span>
+</span>
+</li>
+</sc-for>
+</ul>
+<div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: auto">
+<a class="btn primary" href="Exercise.dc.html">Continue session</a>
+<a class="btn" href="Exercise.dc.html">Choose exercise</a>
+</div>
+</article>
+
+</div>
+</section>
+
+<section style="display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start">
+
+<div style="display: flex; flex-direction: column; gap: 16px; flex: 999 1 620px; min-width: 0">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+<h2 class="disp" style="margin: 0; font-size: 20px; font-weight: 600">Guided experiments</h2>
+<a href="Explore.dc.html" style="font-size: 14px; text-decoration: none">All experiments</a>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px">
+<a class="exp" href="Explore.dc.html">
+<span class="mono" style="font-size: 12px; color: #8C96A8">EQ · 4 min</span>
+<span class="disp" style="font-size: 16px; font-weight: 600">Sweep a narrow boost</span>
+<span style="font-size: 14px; color: #A3ACBA; line-height: 1.5">Boost 9 dB with a high Q and move it slowly across a vocal. Notice where it turns nasal or harsh.</span>
+</a>
+<a class="exp" href="Explore.dc.html">
+<span class="mono" style="font-size: 12px; color: #8C96A8">EQ · 3 min</span>
+<span class="disp" style="font-size: 16px; font-weight: 600">What Q does</span>
+<span style="font-size: 14px; color: #A3ACBA; line-height: 1.5">Keep the same boost and widen it from 1/3 octave to 2 octaves. Same frequency, very different sound.</span>
+</a>
+<a class="exp" href="Explore.dc.html">
+<span class="mono" style="font-size: 12px; color: #8C96A8">EQ · 5 min</span>
+<span class="disp" style="font-size: 16px; font-weight: 600">Find the mud</span>
+<span style="font-size: 14px; color: #A3ACBA; line-height: 1.5">Cut 4 dB between 200 and 500 Hz on a full mix and compare with the original.</span>
+</a>
+</div>
+</div>
+
+<div class="card" style="padding: 22px; display: flex; flex-direction: column; gap: 16px; flex: 1 1 340px; min-width: 0">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<h2 class="disp" style="margin: 0; font-size: 18px; font-weight: 600">Your ears by band</h2>
+<span class="chip">Example data</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; align-items: end; height: 96px">
+<sc-for list="{{ bands }}" as="b" hint-placeholder-count="10"><div style="{{ b.style }}" title="{{ b.title }}"></div></sc-for>
+</div>
+<div class="mono" style="display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; font-size: 10px; color: #8C96A8; text-align: center">
+<sc-for list="{{ bands }}" as="b" hint-placeholder-count="10"><span>{{ b.name }}</span></sc-for>
+</div>
+<p style="margin: 0; font-size: 14px; color: #A3ACBA; line-height: 1.5">Weakest: <span class="mono" style="color: #F06A5B">250 Hz · 42%</span>. <a href="Stats.dc.html" style="text-decoration: none">See progress</a></p>
+</div>
+
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var FS = 48000, LMIN = Math.log10(20), LMAX = Math.log10(20000);
+    function xOf(f) { return (Math.log10(f) - LMIN) / (LMAX - LMIN); }
+    function bell(f0, g, q) {
+      var A = Math.pow(10, g / 40), w0 = 2 * Math.PI * f0 / FS, c = Math.cos(w0), al = Math.sin(w0) / (2 * q);
+      return [1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A];
+    }
+    function mag(k, f) {
+      var w = 2 * Math.PI * f / FS, c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+      var nr = k[0] + k[1] * c1 + k[2] * c2, ni = -(k[1] * s1 + k[2] * s2);
+      var dr = k[3] + k[4] * c1 + k[5] * c2, di = -(k[4] * s1 + k[5] * s2);
+      return 10 * Math.log10((nr * nr + ni * ni) / (dr * dr + di * di));
+    }
+    var ks = [bell(120, 4, 0.9), bell(400, -4, 1.4), bell(3000, 6, 2)];
+    var curve = '', spec = 'M0,150';
+    for (var i = 0; i <= 160; i++) {
+      var lx = i / 160, f = Math.pow(10, LMIN + lx * (LMAX - LMIN)), db = 0;
+      for (var j = 0; j < ks.length; j++) db += mag(ks[j], f);
+      var x = (lx * 1000).toFixed(1);
+      curve += (i ? ' L' : 'M') + x + ',' + (75 - db * 6).toFixed(1);
+      var s = -28 + 2.2 * Math.sin(13.1 * lx) + 1.4 * Math.sin(37.7 * lx + 1) + 0.9 * Math.sin(91 * lx + 2) + db;
+      spec += ' L' + x + ',' + ((4 - s) / 64 * 150).toFixed(1);
+    }
+    spec += ' L1000,150 Z';
+    var centers = [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+    var names = ['31', '63', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
+    var acc = [71, 78, 64, 42, 55, 80, 74, 69, 58, 47];
+    var lvl = [['Frequency recognition', 3], ['EQ boost/cut ID', 4], ['Before/after A/B', 2], ['EQ matching', 1]];
+    return {
+      gridX: centers.map(function (c) { return { x: (xOf(c) * 1000).toFixed(1) }; }),
+      miniCurve: curve,
+      miniSpec: spec,
+      bands: acc.map(function (a, i) {
+        var weak = a < 50;
+        return {
+          name: names[i],
+          title: names[i] + ' Hz: ' + a + '% correct',
+          style: 'height: ' + a + '%; border-radius: 4px 4px 1px 1px; background: ' + (weak ? '#F06A5B' : '#F2A53A') + '; opacity: ' + (weak ? '1' : '0.75')
+        };
+      }),
+      exercises: lvl.map(function (e) {
+        var steps = [];
+        for (var k = 1; k <= 6; k++) steps.push({ style: 'width: 14px; height: 6px; border-radius: 3px; background: ' + (k <= e[1] ? '#6CA6E8' : '#2A303B') });
+        return { name: e[0], level: e[1], steps: steps };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

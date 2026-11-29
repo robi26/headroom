@@ -1,0 +1,20 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-29T12:00:00Z"},
+  "title": "Headroom: main screens",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 1040, "title": "Home", "expand": "fill", "is_interactive": true},
+    "Explore.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 1160, "title": "Explore: EQ playground", "expand": "fill", "is_interactive": true},
+    "Exercise.dc.html": {"x": 0, "y": 1540, "w": 1440, "h": 1000, "title": "Train: question in progress", "expand": "fill", "is_interactive": true},
+    "Result.dc.html": {"x": 1520, "y": 1540, "w": 1440, "h": 1100, "title": "Train: result reveal", "expand": "fill", "is_interactive": true},
+    "Stats.dc.html": {"x": 3040, "y": 1540, "w": 1440, "h": 1160, "title": "Progress", "expand": "fill", "is_interactive": true}
+  },
+  "order": ["Main.dc.html", "Explore.dc.html", "Exercise.dc.html", "Result.dc.html", "Stats.dc.html"],
+  "notes": {
+    "rowExplore": {"x": 0, "y": -300, "text": "Home and Explore", "kind": "title1", "maxW": 2960},
+    "rowTrain": {"x": 0, "y": 1280, "text": "Train and Progress", "kind": "title1", "maxW": 4480}
+  },
+  "designSystems": []
+}

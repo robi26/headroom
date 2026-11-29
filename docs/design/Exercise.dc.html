@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EQ boost/cut question</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#101318}
+a{color:#F2A53A}a:hover{color:#FFC06A}
+.disp{font-family:Sora,Inter,system-ui,sans-serif}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.label{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#8C96A8;font-weight:600}
+.nav{color:#A3ACBA;text-decoration:none;font-size:14px;font-weight:500;padding:8px 14px;border-radius:8px}
+.nav:hover{color:#E6E9EF;background:#1A1F27}
+.nav.on{color:#E6E9EF;background:#1E232C}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#A3ACBA;border:1px solid #2A303B;border-radius:999px;padding:6px 12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;font:600 14px Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer;border:1px solid #2F3643;background:#1E232C;color:#E6E9EF}
+.btn:hover{background:#252B35;color:#E6E9EF}
+.btn.primary{background:#F2A53A;border-color:#F2A53A;color:#17120A}
+.btn.primary:hover{background:#FFB650;color:#17120A}
+.btn[disabled]{background:#1A1E25;border-color:#262C36;color:#6F7A8C;cursor:not-allowed}
+.card{background:#161A21;border:1px solid #242A34;border-radius:16px}
+.ab{flex:1 1 220px;display:flex;align-items:center;gap:14px;min-height:76px;padding:0 22px;border-radius:14px;border:1px solid #2A303B;background:#13171D;color:#A3ACBA;cursor:pointer;font-family:Inter,system-ui,sans-serif;text-align:left}
+.ab:hover{border-color:#3A4352;color:#E6E9EF}
+.ab.a[aria-pressed="true"]{border-color:#6CA6E8;background:#121A24;color:#E6E9EF}
+.ab.b[aria-pressed="true"]{border-color:#F2A53A;background:#1B1810;color:#E6E9EF}
+.key{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;min-height:120px;padding:12px 0;border-radius:12px;border:1px solid #2A303B;background:#13171D;color:#A3ACBA;cursor:pointer;font-family:'JetBrains Mono',ui-monospace,monospace}
+.key:hover{border-color:#3A4352;color:#E6E9EF}
+.key[aria-pressed="true"]{border-color:#E6E9EF;background:#1E232C;color:#E6E9EF}
+.dir{flex:1 1 160px;display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;border-radius:12px;border:1px solid #2A303B;background:#13171D;color:#A3ACBA;cursor:pointer;font:600 15px Inter,system-ui,sans-serif}
+.dir:hover{border-color:#3A4352;color:#E6E9EF}
+.dir[aria-pressed="true"]{border-color:#E6E9EF;background:#1E232C;color:#E6E9EF}
+kbd{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;padding:2px 6px;border-radius:5px;border:1px solid #2F3643;background:#13171D;color:#C3CAD5}
+a:focus-visible,button:focus-visible{outline:2px solid #6CA6E8;outline-offset:2px}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #E6E9EF; background: #101318; min-height: 100%">
+
+<header style="display: flex; align-items: center; gap: 28px; flex-wrap: wrap; padding: 14px max(16px, 3vw); border-bottom: 1px solid #222832; background: #0C0F13">
+<a href="Main.dc.html" aria-label="Headroom home" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #E6E9EF">
+<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><line x1="2" y1="4" x2="24" y2="4" stroke="#F2A53A" stroke-width="1.5" stroke-dasharray="2 2"></line><rect x="3" y="14" width="4" height="10" rx="1" fill="#6CA6E8"></rect><rect x="11" y="9" width="4" height="15" rx="1" fill="#E6E9EF"></rect><rect x="19" y="12" width="4" height="12" rx="1" fill="#6CA6E8"></rect></svg>
+<span class="disp" style="font-weight: 600; font-size: 18px; letter-spacing: -0.01em">Headroom</span>
+</a>
+<nav aria-label="Main" style="display: flex; gap: 4px; flex-wrap: wrap">
+<a class="nav" href="Main.dc.html">Home</a>
+<a class="nav" href="Explore.dc.html">Explore</a>
+<a class="nav on" href="Exercise.dc.html" aria-current="page">Train</a>
+<a class="nav" href="Stats.dc.html">Progress</a>
+</nav>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 12px">
+<span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 14v-2a9 9 0 0 1 18 0v2"></path><rect x="3" y="14" width="4" height="7" rx="1.5"></rect><rect x="17" y="14" width="4" height="7" rx="1.5"></rect></svg>Headphones · level set</span>
+</div>
+</header>
+
+<main style="max-width: 1120px; margin: 0 auto; padding: 32px max(16px, 3vw) 64px; display: flex; flex-direction: column; gap: 22px">
+
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span class="label" style="color: #6CA6E8">Train · EQ boost/cut ID</span>
+<h1 class="disp" style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">Question 4 of 10</h1>
+<span class="mono" style="font-size: 13px; color: #A3ACBA">Level 4 · octave bands · ±6 dB · drum loop</span>
+</div>
+<div style="display: flex; align-items: center; gap: 16px">
+<span class="mono" style="font-size: 14px; color: #A3ACBA">Score <span style="color: #E6E9EF">24</span></span>
+<a class="btn" href="Main.dc.html">End session</a>
+</div>
+</div>
+
+<ol aria-label="Session progress" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{ progress }}" as="p" hint-placeholder-count="10"><li style="{{ p.style }}" aria-label="{{ p.aria }}"><span class="mono" style="font-size: 11px">{{ p.mark }}</span></li></sc-for>
+</ol>
+
+<section class="card" aria-label="Listen" style="padding: 22px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; gap: 12px; flex-wrap: wrap">
+<button class="ab a" aria-pressed="{{ abA }}" onClick="{{ pickA }}">
+<span class="disp" style="width: 40px; height: 40px; border-radius: 10px; background: #6CA6E8; color: #0D1520; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700">A</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Original</span><span style="font-size: 13px; color: #8C96A8">Reference, no EQ</span></span>
+</button>
+<button class="ab b" aria-pressed="{{ abB }}" onClick="{{ pickB }}">
+<span class="disp" style="width: 40px; height: 40px; border-radius: 10px; background: #F2A53A; color: #17120A; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700">B</span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Changed</span><span style="font-size: 13px; color: #8C96A8">One band boosted or cut</span></span>
+</button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 16px">
+<button class="btn primary" onClick="{{ togglePlay }}" aria-label="{{ playLabel }}" style="width: 52px; padding: 0; flex: none">
+<sc-if value="{{ playing }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg></sc-if>
+<sc-if value="{{ paused }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"></path></svg></sc-if>
+</button>
+<div aria-hidden="true" style="flex: 1; min-width: 0; height: 56px; display: flex; align-items: center; gap: 2px">
+<sc-for list="{{ wave }}" as="w" hint-placeholder-count="72"><span style="{{ w.style }}"></span></sc-for>
+</div>
+<span class="mono" style="font-size: 13px; color: #A3ACBA; flex: none">0:12 / 0:24</span>
+</div>
+
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<span class="chip">Level matched</span>
+<span class="chip">Loops until you answer</span>
+<span class="chip">Switching keeps the position</span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 12px; border: 1px dashed #2F3643; color: #A3ACBA">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: none"><path d="M3 3l18 18"></path><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5.5 0 9 5.5 9.5 7a13 13 0 0 1-2.6 3.6"></path><path d="M6.6 6.6C4.4 8 3 10.4 2.5 12c.5 1.5 4 7 9.5 7a9.6 9.6 0 0 0 5.4-1.6"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
+<span style="font-size: 14px; line-height: 1.5">The spectrum is hidden while you answer, so you train your ears, not your eyes. It comes back with the result.</span>
+</div>
+</section>
+
+<section class="card" aria-labelledby="q1" style="padding: 22px; display: flex; flex-direction: column; gap: 16px">
+<h2 id="q1" class="disp" style="margin: 0; font-size: 18px; font-weight: 600">Which band was changed?</h2>
+<div role="group" aria-labelledby="q1" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 8px">
+<sc-for list="{{ keys }}" as="k" hint-placeholder-count="10">
+<button class="key" aria-pressed="{{ k.pressed }}" onClick="{{ k.pick }}" aria-label="{{ k.aria }}">
+<span style="{{ k.slot }}"></span>
+<span style="font-size: 13px">{{ k.name }}</span>
+</button>
+</sc-for>
+</div>
+
+<h2 id="q2" class="disp" style="margin: 6px 0 0; font-size: 18px; font-weight: 600">Boosted or cut?</h2>
+<div role="group" aria-labelledby="q2" style="display: flex; gap: 10px; flex-wrap: wrap">
+<button class="dir" aria-pressed="{{ dirBoost }}" onClick="{{ pickBoost }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>Boost</button>
+<button class="dir" aria-pressed="{{ dirCut }}" onClick="{{ pickCut }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"></path></svg>Cut</button>
+</div>
+</section>
+
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<p style="margin: 0; display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: #8C96A8">
+<span><kbd>Space</kbd> play</span><span><kbd>S</kbd> switch A/B</span><span><kbd>1</kbd>–<kbd>0</kbd> bands</span><span><kbd>↑</kbd> <kbd>↓</kbd> boost / cut</span>
+</p>
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ true }}"><a class="btn primary" href="Result.dc.html" style="min-width: 180px">Check answer</a></sc-if>
+<sc-if value="{{ notReady }}" hint-placeholder-val="{{ false }}"><button class="btn" disabled style="min-width: 180px">Pick a band and direction</button></sc-if>
+</div>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var self = this, st = this.state || {};
+    var ab = st.ab || 'B', playing = st.playing == null ? true : st.playing;
+    var band = st.band === undefined ? 7 : st.band, dir = st.dir === undefined ? 'boost' : st.dir;
+    var names = ['31.5', '63', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
+    var past = [['good', '✓', 'Question 1: correct'], ['good', '✓', 'Question 2: correct'], ['near', '½', 'Question 3: one band off']];
+    var progress = [];
+    for (var i = 0; i < 10; i++) {
+      var base = 'height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; ';
+      if (i < 3) {
+        var p = past[i];
+        progress.push({ mark: p[1], aria: p[2], style: base + (p[0] === 'good' ? 'background: #173229; color: #3FC1A5' : 'background: #2E2614; color: #F2C46A') });
+      } else if (i === 3) {
+        progress.push({ mark: '4', aria: 'Question 4: current', style: base + 'background: #E6E9EF; color: #101318; font-weight: 600' });
+      } else {
+        progress.push({ mark: '', aria: 'Question ' + (i + 1) + ': not yet answered', style: base + 'background: #1A1E25' });
+      }
+    }
+    var wave = [], col = ab === 'A' ? '#6CA6E8' : '#F2A53A';
+    for (var j = 0; j < 72; j++) {
+      var h = 18 + 60 * Math.abs(Math.sin(j * 1.7) * Math.cos(j * 0.37));
+      if (j % 9 === 0) h = 96;
+      if (j % 9 === 4) h = Math.max(h, 70);
+      wave.push({ style: 'flex: 1; min-width: 1px; height: ' + Math.round(h) + '%; border-radius: 2px; background: ' + (j < 36 ? col : '#2A303B') + (j === 36 ? '; box-shadow: 0 0 0 1px #E6E9EF' : '') });
+    }
+    return {
+      progress: progress,
+      abA: String(ab === 'A'), abB: String(ab === 'B'),
+      pickA: function () { self.setState({ ab: 'A' }); }, pickB: function () { self.setState({ ab: 'B' }); },
+      playing: playing, paused: !playing, playLabel: playing ? 'Pause' : 'Play',
+      togglePlay: function () { self.setState({ playing: !playing }); },
+      wave: wave,
+      keys: names.map(function (n, i) {
+        var on = band === i;
+        return {
+          name: n,
+          aria: n + ' Hz band',
+          pressed: String(on),
+          slot: 'width: 6px; height: 56px; border-radius: 3px; background: ' + (on ? '#E6E9EF' : '#2A303B'),
+          pick: function () { self.setState({ band: i }); }
+        };
+      }),
+      dirBoost: String(dir === 'boost'), dirCut: String(dir === 'cut'),
+      pickBoost: function () { self.setState({ dir: 'boost' }); },
+      pickCut: function () { self.setState({ dir: 'cut' }); },
+      ready: band !== null && dir !== null,
+      notReady: band === null || dir === null
+    };
+  }
+}
+</script>
+</body>
+</html>
