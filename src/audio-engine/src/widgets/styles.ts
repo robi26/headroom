@@ -11,8 +11,8 @@ const CSS = `
 .hr-plot__node { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; background: transparent; cursor: grab; display: flex; align-items: center; justify-content: center; touch-action: none; }
 .hr-plot__node:active { cursor: grabbing; }
 .hr-plot__node:focus-visible { outline: none; }
-.hr-plot__node span { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 600 12px var(--font-mono); background: var(--panel-2); border: 1.5px solid var(--muted); color: var(--text); transition: transform 120ms; }
-.hr-plot__node[aria-selected="true"] span { width: 30px; height: 30px; background: var(--b); border-color: var(--b); color: var(--on-b); box-shadow: 0 0 0 6px color-mix(in srgb, var(--b) 20%, transparent); }
+.hr-plot__node span { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 600 12px var(--font-mono); background: var(--panel-2); border: 2px solid var(--band, var(--muted)); color: var(--band, var(--text)); transition: transform 120ms; }
+.hr-plot__node[aria-selected="true"] span { width: 30px; height: 30px; background: var(--band, var(--b)); border-color: var(--band, var(--b)); color: var(--on-band, var(--on-b)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--band, var(--b)) 22%, transparent); }
 .hr-plot__node:focus-visible span { outline: 2px solid var(--focus); outline-offset: 3px; }
 .hr-meter { display: flex; align-items: center; gap: 10px; }
 .hr-meter__canvas { flex: 1; min-width: 80px; height: 12px; display: block; }

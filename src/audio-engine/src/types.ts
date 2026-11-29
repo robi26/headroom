@@ -35,6 +35,8 @@ export interface PlotOptions {
   /** Width of the analyzer bands in octaves, e.g. 1/6. */
   smoothingOctaves: number;
   peakHold: boolean;
+  /** Each band's own curve as a coloured area, under the summed curve. */
+  showBands?: boolean;
 }
 
 export type LimiterKind = 'brick-wall' | 'fallback';

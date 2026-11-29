@@ -78,4 +78,19 @@ public class PlaygroundTests : WebTestContext
 
         Assert.Equal(["start", "play", "stop"], Engine.Calls.Where(c => c != "status"));
     }
+
+    [Fact]
+    public async Task A_second_click_while_Play_is_still_running_stops_again()
+    {
+        var cut = Render<Playground>();
+        Engine.Calls.Clear();
+        Engine.PlayGate = new TaskCompletionSource();
+
+        var first = cut.Find("#audio-play").ClickAsync(new());
+        var second = cut.Find("#audio-play").ClickAsync(new());
+        Engine.PlayGate.SetResult();
+        await Task.WhenAll(first, second);
+
+        Assert.Equal(["start", "play", "stop"], Engine.Calls.Where(c => c != "status"));
+    }
 }

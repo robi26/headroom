@@ -48,7 +48,7 @@
     <h2 id="engine">Audio engine</h2>
     <p class="muted">Path B has a +6 dB bell at 1 kHz (Q 1.41, one octave). Switch between A and B while it plays: there should be no click and no gap.</p>
     <div class="row">
-        <button type="button" id="audio-play" class="btn primary" @onclick="TogglePlayAndReportAsync">@(Playing ? "Stop" : "Play")</button>
+        <button type="button" id="audio-play" class="btn primary" disabled="@(!Ready)" @onclick="TogglePlayAndReportAsync">@(Playing ? "Stop" : "Play")</button>
         <SegmentedControl TValue="SourceChoice" Label="Source" Options="SourceOptions" Value="_source" ValueChanged="SetSourceAsync" />
         <SegmentedControl TValue="MonitorPath" Label="Monitor" Options="MonitorOptions" Value="_monitor" ValueChanged="SetMonitorAsync" />
         <LevelMeter />

@@ -94,7 +94,10 @@ export class AudioEngine {
 
   /** Builds the audio graph with the context suspended. Safe to call more than once. */
   prepare(): Promise<void> {
-    this.preparing ??= this.build();
+    this.preparing ??= this.build().catch((error: unknown) => {
+      this.preparing = null;
+      throw error;
+    });
     return this.preparing;
   }
 
@@ -150,8 +153,7 @@ export class AudioEngine {
       const sameShape =
         specs.length === this.chainSpecs.length && specs.every((p, i) => p.kind === this.chainSpecs[i]?.kind);
       if (sameShape) {
-        const t = this.ctx.currentTime;
-        specs.forEach((spec, i) => this.applyParams(this.chain[i]!, spec, t));
+        specs.forEach((spec, i) => this.applyParams(this.chain[i]!, spec, true));
       } else {
         this.rebuildChain(specs);
       }
@@ -170,8 +172,7 @@ export class AudioEngine {
   getChainResponse(frequencies: Float32Array<ArrayBuffer>, outDb: Float32Array): boolean {
     if (!this.ctx) return false;
     outDb.fill(0);
-    const magnitude = new Float32Array(frequencies.length);
-    const phase = new Float32Array(frequencies.length);
+    const { magnitude, phase } = this.responseBuffers(frequencies.length);
     for (const node of this.chain) {
       node.getFrequencyResponse(frequencies, magnitude, phase);
       for (let i = 0; i < outDb.length; i++) outDb[i] = (outDb[i] ?? 0) + 20 * Math.log10(magnitude[i] ?? 1);
@@ -183,25 +184,35 @@ export class AudioEngine {
   getBandResponse(index: number, frequencies: Float32Array<ArrayBuffer>, outDb: Float32Array): boolean {
     const node = this.chain[index];
     if (!node) return false;
-    const magnitude = new Float32Array(frequencies.length);
-    const phase = new Float32Array(frequencies.length);
+    const { magnitude, phase } = this.responseBuffers(frequencies.length);
     node.getFrequencyResponse(frequencies, magnitude, phase);
     for (let i = 0; i < outDb.length; i++) outDb[i] = 20 * Math.log10(magnitude[i] ?? 1);
     return true;
   }
 
+  private magnitude = new Float32Array(0);
+  private phase = new Float32Array(0);
+
+  /** Scratch buffers for getFrequencyResponse, reused across animation frames. */
+  private responseBuffers(length: number): { magnitude: Float32Array<ArrayBuffer>; phase: Float32Array<ArrayBuffer> } {
+    if (this.magnitude.length !== length) {
+      this.magnitude = new Float32Array(length);
+      this.phase = new Float32Array(length);
+    }
+    return { magnitude: this.magnitude, phase: this.phase };
+  }
+
   setMonitor(path: MonitorPath): void {
     this.monitor = path;
     if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    this.gainA.gain.setTargetAtTime(path === 'a' ? 1 : 0, t, TIME_CONSTANT);
-    this.gainB.gain.setTargetAtTime(path === 'b' ? 1 : 0, t, TIME_CONSTANT);
+    this.glide(this.gainA.gain, path === 'a' ? 1 : 0);
+    this.glide(this.gainB.gain, path === 'b' ? 1 : 0);
   }
 
   /** Master output level in dB, from the listening setup (ADR-0008). */
   setOutputLevel(db: number): void {
     this.outputDb = clamp(db, OUTPUT_DB_MIN, OUTPUT_DB_MAX);
-    if (this.ctx) this.master.gain.setTargetAtTime(dbToGain(this.outputDb), this.ctx.currentTime, TIME_CONSTANT);
+    if (this.ctx) this.glide(this.master.gain, dbToGain(this.outputDb));
   }
 
   play(): void {
@@ -252,7 +263,11 @@ export class AudioEngine {
     limiter.node.connect(ctx.destination);
     limiter.node.connect(this.analysers.output);
 
-    if (this.sourceSpec.kind === 'clip' && this.sourceSpec.url) await this.loadClip(ctx, this.sourceSpec.url);
+    // A clip chosen before the graph existed: load it now, but a failure must not break the graph.
+    // setSource() retries the load, and play() reports a clip that is still missing.
+    if (this.sourceSpec.kind === 'clip' && this.sourceSpec.url) {
+      await this.loadClip(ctx, this.sourceSpec.url).catch(() => undefined);
+    }
   }
 
   private rebuildChain(chain: ProcessorSpec[]): void {
@@ -264,7 +279,7 @@ export class AudioEngine {
     this.chain = chain.map((spec) => {
       const node = ctx.createBiquadFilter();
       node.type = spec.kind;
-      this.applyParams(node, spec, null);
+      this.applyParams(node, spec, false);
       return node;
     });
 
@@ -279,12 +294,26 @@ export class AudioEngine {
     previous.connect(analysers.b);
   }
 
-  private applyParams(node: BiquadFilterNode, spec: ProcessorSpec, at: number | null): void {
-    const set = (param: AudioParam, value: number) =>
-      at === null ? (param.value = value) : param.setTargetAtTime(value, at, TIME_CONSTANT);
+  private applyParams(node: BiquadFilterNode, spec: ProcessorSpec, smooth: boolean): void {
+    const set = (param: AudioParam, value: number) => (smooth ? this.glide(param, value) : (param.value = value));
     set(node.frequency, spec.frequencyHz);
     set(node.gain, spec.gainDb);
     set(node.Q, spec.q);
+  }
+
+  /**
+   * Glides a parameter while audio runs (no clicks). While the context is suspended its clock stands
+   * still and a glide would never arrive, so the value is set at once: the curve drawn from
+   * getFrequencyResponse() then matches what the user just set, even before the first Play.
+   */
+  private glide(param: AudioParam, value: number): void {
+    const ctx = this.requireContext();
+    if (ctx.state === 'running') {
+      param.setTargetAtTime(value, ctx.currentTime, TIME_CONSTANT);
+    } else {
+      param.cancelScheduledValues(0);
+      param.value = value;
+    }
   }
 
   /** Starts a new voice for the current source and fades it in. */

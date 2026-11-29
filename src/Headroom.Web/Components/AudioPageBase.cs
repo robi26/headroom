@@ -30,6 +30,9 @@ public abstract class AudioPageBase : ComponentBase, IAsyncDisposable
 
     protected bool Playing { get; private set; }
 
+    /// <summary>True once this page has configured the engine; Play stays disabled until then.</summary>
+    protected bool Ready { get; private set; }
+
     /// <summary>Last error from the engine, shown by pages; null when all is well.</summary>
     protected string? EngineError { get; private set; }
 
@@ -43,6 +46,7 @@ public abstract class AudioPageBase : ComponentBase, IAsyncDisposable
         {
             await Engine.SetOutputLevelAsync(Listening.OutputLevelDb);
             await ConfigureEngineAsync();
+            Ready = true;
         });
     }
 
@@ -58,9 +62,14 @@ public abstract class AudioPageBase : ComponentBase, IAsyncDisposable
         return _pending;
     }
 
-    protected Task TogglePlayAsync() => Playing ? StopAsync() : PlayAsync();
+    /// <summary>Play or Stop, decided when the command runs, so rapid clicks keep their order.</summary>
+    protected Task TogglePlayAsync() => RunAsync(() => Playing ? StopCoreAsync() : PlayCoreAsync());
 
-    protected Task PlayAsync() => RunAsync(async () =>
+    protected Task PlayAsync() => RunAsync(PlayCoreAsync);
+
+    protected Task StopAsync() => RunAsync(StopCoreAsync);
+
+    private async Task PlayCoreAsync()
     {
         if (Playing)
         {
@@ -75,9 +84,9 @@ public abstract class AudioPageBase : ComponentBase, IAsyncDisposable
 
         await Engine.PlayAsync();
         Playing = true;
-    });
+    }
 
-    protected Task StopAsync() => RunAsync(async () =>
+    private async Task StopCoreAsync()
     {
         if (!Playing)
         {
@@ -86,7 +95,7 @@ public abstract class AudioPageBase : ComponentBase, IAsyncDisposable
 
         await Engine.StopAsync();
         Playing = false;
-    });
+    }
 
     /// <summary>
     /// Stops playback when the page goes away (otherwise audio would keep running with no Stop button).

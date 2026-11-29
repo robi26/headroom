@@ -222,4 +222,53 @@ describe('AudioEngine graph and controls', () => {
     await engine.setSource({ kind: 'clip', frequencyHz: 0, url: 'a.opus' });
     expect(attempts).toBe(2);
   });
+
+  it('applies parameter changes at once while the context is suspended, so the curve is right before Play', async () => {
+    await engine.prepare();
+    engine.setChain([{ kind: 'peaking', frequencyHz: 1000, gainDb: 0, q: 1.41 }]);
+    engine.setChain([{ kind: 'peaking', frequencyHz: 2000, gainDb: 6, q: 1.41 }]);
+
+    const biquad = ctx.biquads[0]!;
+    expect(biquad.gain.value).toBe(6);
+    expect(biquad.frequency.value).toBe(2000);
+    expect(biquad.gain.events.some((e) => e.kind === 'target')).toBe(false);
+  });
+
+  it('glides parameter changes once audio runs', async () => {
+    await engine.start();
+    engine.setChain([{ kind: 'peaking', frequencyHz: 1000, gainDb: 0, q: 1.41 }]);
+    engine.setChain([{ kind: 'peaking', frequencyHz: 1000, gainDb: 6, q: 1.41 }]);
+
+    expect(ctx.biquads[0]!.gain.events.at(-1)).toMatchObject({ kind: 'target', value: 6 });
+  });
+
+  it('still prepares when a clip chosen beforehand cannot be loaded, and can then play pink noise', async () => {
+    engine = new AudioEngine({
+      createContext: () => ctx as unknown as AudioContext,
+      loadArrayBuffer: async () => {
+        throw new Error('offline');
+      },
+    });
+    await engine.setSource({ kind: 'clip', frequencyHz: 0, url: 'missing.opus' });
+
+    await engine.start();
+    await engine.setSource({ kind: 'pink', frequencyHz: 0 });
+    engine.play();
+
+    expect(engine.isPlaying).toBe(true);
+  });
+
+  it('can prepare again after a failed attempt', async () => {
+    let attempts = 0;
+    engine = new AudioEngine({
+      createContext: () => {
+        if (attempts++ === 0) throw new Error('no audio device');
+        return ctx as unknown as AudioContext;
+      },
+    });
+
+    await expect(engine.prepare()).rejects.toThrow('no audio device');
+    await engine.prepare();
+    expect(engine.getAnalysers()).not.toBeNull();
+  });
 });

@@ -10,6 +10,8 @@ export interface Theme {
   plot: string;
   bad: string;
   fontMono: string;
+  /** Colours of EQ bands 1-5. */
+  bands: string[];
 }
 
 export function readTheme(element: Element): Theme {
@@ -26,6 +28,13 @@ export function readTheme(element: Element): Theme {
     plot: token('--plot', '#0D1015'),
     bad: token('--bad', '#F06A5B'),
     fontMono: token('--font-mono', 'ui-monospace, monospace'),
+    bands: [
+      token('--band-1', '#4CC38A'),
+      token('--band-2', '#45C1D1'),
+      token('--band-3', '#A193F5'),
+      token('--band-4', '#EE84B0'),
+      token('--band-5', '#C3D85A'),
+    ],
   };
 }
 
@@ -50,4 +59,9 @@ export function withAlpha(colour: string, alpha: number): string {
     return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
   }
   return `color-mix(in srgb, ${colour} ${Math.round(alpha * 100)}%, transparent)`;
+}
+
+/** Colour of band `index` (cycles if there are ever more bands than colours). */
+export function bandColour(theme: Theme, index: number): string {
+  return theme.bands[index % theme.bands.length] ?? theme.b;
 }

@@ -11,13 +11,16 @@
 .legend i { display: inline-block; width: 14px; }
 .swatch-b-area { height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--b) 35%, transparent); }
 .swatch-a-line { height: 2px; background: var(--a); }
-.swatch-curve { height: 3px; border-radius: 2px; background: var(--b); }
+.swatch-curve { height: 3px; border-radius: 2px; background: var(--text); }
+.swatch-bands { height: 10px; border-radius: 2px; background: linear-gradient(90deg, var(--band-1), var(--band-2), var(--band-3), var(--band-4), var(--band-5)); opacity: 0.7; }
+.band-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--band); margin-right: 8px; vertical-align: 0; }
+.label .band-dot { width: 8px; height: 8px; margin-right: 6px; }
 .hint { font-size: 0.75rem; }
 .plot-placeholder { height: calc(380px + 22px); border-radius: 10px; background: var(--plot); }
 
 .bands-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: -6px; }
 .mono.muted { font-size: 0.75rem; }
-.bands { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 10px; }
+.bands { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 10px; }
 
 .band {
   display: flex;
@@ -34,13 +37,15 @@
 }
 
 .band:hover { border-color: var(--line-strong); }
-.band[aria-pressed="true"] { border-color: var(--b); background: color-mix(in srgb, var(--b) 8%, var(--panel)); }
+.band[aria-pressed="true"] { border-color: var(--band); background: color-mix(in srgb, var(--band) 10%, var(--panel)); }
 .band .value { font-size: 1rem; font-weight: 500; }
 .band.add { align-items: center; justify-content: center; border-style: dashed; color: var(--muted); font-weight: 600; flex-direction: row; min-height: 84px; }
 .band.add:hover { border-color: var(--b); color: var(--text); }
 .small { font-size: var(--text-s); }
+.band .small { white-space: nowrap; }
 
-.editor { padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); }
+.editor { padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); border-color: color-mix(in srgb, var(--band) 45%, var(--line)); }
+.editor input[type="range"] { accent-color: var(--band); }
 .editor-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--space-5); }
 

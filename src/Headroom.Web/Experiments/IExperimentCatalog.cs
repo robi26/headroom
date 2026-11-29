@@ -16,7 +16,16 @@ public sealed class HttpExperimentCatalog(HttpClient http) : IExperimentCatalog
 {
     private Task<IReadOnlyList<Experiment>>? _all;
 
-    public Task<IReadOnlyList<Experiment>> GetAllAsync() => _all ??= LoadAsync();
+    /// <summary>Loads once; a failed load (e.g. offline) is tried again on the next call.</summary>
+    public Task<IReadOnlyList<Experiment>> GetAllAsync()
+    {
+        if (_all is null || _all.IsFaulted || _all.IsCanceled)
+        {
+            _all = LoadAsync();
+        }
+
+        return _all;
+    }
 
     private async Task<IReadOnlyList<Experiment>> LoadAsync()
     {

@@ -20,6 +20,11 @@
     <ListeningNotice />
 }
 
+@if (_experimentError is not null)
+{
+    <p class="error" role="alert">The guided experiment could not be loaded, so the tone generator starts at 1 kHz. @_experimentError</p>
+}
+
 <div class="layout">
     <div class="main">
         <section class="card readout" aria-label="Tone">
@@ -33,7 +38,7 @@
             </div>
 
             <div class="toolbar">
-                <button type="button" id="tone-play" class="btn primary play" disabled="@(!Listening.IsConfigured)"
+                <button type="button" id="tone-play" class="btn primary play" disabled="@(!Ready || !Listening.IsConfigured)"
                         aria-label="@(Playing ? "Stop" : "Play")" @onclick="TogglePlayAsync">
                     @if (Playing)
                     {
@@ -101,12 +106,22 @@
     private double _frequencyHz = 1000;
     private Experiment? _experiment;
     private int _step;
+    private string? _experimentError;
 
     private int Position => (int)Math.Round(Scale.ToUnit(_frequencyHz) * 1000);
 
     protected override async Task OnInitializedAsync()
     {
-        _experiment = await Experiments.FindAsync(ExperimentId);
+        try
+        {
+            _experiment = await Experiments.FindAsync(ExperimentId);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException)
+        {
+            _experiment = null;
+            _experimentError = ex.Message;
+        }
+
         if (_experiment is { Tool: ExperimentTool.Tone, Steps: [{ FrequencyHz: { } hz }, ..] })
         {
             _frequencyHz = hz;

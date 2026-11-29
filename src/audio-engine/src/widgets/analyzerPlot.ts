@@ -3,7 +3,7 @@ import { bandLevels, layoutBands, type BandLayout } from '../rta';
 import { clamp, clampBand, describeBand, freqToUnit, GAIN_MAX_DB, ISO_CENTRES, Q_MAX, Q_MIN, unitToFreq } from '../scales';
 import type { PlotOptions, ProcessorSpec } from '../types';
 import { ensureWidgetStyles } from './styles';
-import { readTheme, watchTheme, withAlpha, type Theme } from './theme';
+import { bandColour, readTheme, watchTheme, withAlpha, type Theme } from './theme';
 import { throttle } from './throttle';
 
 /** The .NET side: a DotNetObjectReference with OnBandSelected/OnBandChanged/OnBandChangeEnded. */
@@ -202,6 +202,7 @@ export class AnalyzerPlot {
       node.setAttribute('aria-valuemax', String(GAIN_MAX_DB));
       node.setAttribute('aria-roledescription', 'EQ band');
       append(node, 'span', '').textContent = String(index + 1);
+      node.style.setProperty('--band', `var(--band-${(index % 5) + 1})`);
       node.addEventListener('pointerdown', (e) => this.onPointerDown(e, index));
       node.addEventListener('pointermove', this.onPointerMove);
       node.addEventListener('pointerup', this.onPointerUp);
@@ -347,10 +348,8 @@ export class AnalyzerPlot {
     }
 
     if (this.options.showCurve && this.engine.getChainResponse(this.columns, this.curve)) {
-      if (this.options.editable && this.bands.length > 1 && this.engine.getBandResponse(this.selected, this.columns, this.bandCurve)) {
-        this.strokeCurve(this.bandCurve, withAlpha(this.theme.b, 0.6), 1.5, [4, 4]);
-      }
-      this.strokeCurve(this.curve, this.theme.b, 3, []);
+      if (this.options.showBands !== false) this.drawBands();
+      this.strokeCurve(this.curve, this.theme.text, 2.5, []);
     }
 
     this.frame = requestAnimationFrame(this.draw);
@@ -410,7 +409,8 @@ export class AnalyzerPlot {
       g.lineTo(this.width, this.height);
       g.lineTo(0, this.height);
       g.closePath();
-      g.fillStyle = withAlpha(colour, 0.16);
+      // Fainter under coloured band curves, so the bands stay readable.
+      g.fillStyle = withAlpha(colour, this.options.showCurve && this.options.showBands !== false ? 0.07 : 0.16);
       g.fill();
     } else {
       g.strokeStyle = colour;
@@ -432,6 +432,34 @@ export class AnalyzerPlot {
     g.strokeStyle = withAlpha(colour, 0.5);
     g.lineWidth = 1;
     g.stroke();
+  }
+
+  /**
+   * Each band's own response as a coloured area between 0 dB and its curve, so overlapping
+   * bands stay visible under the summed curve. The selected band is drawn last and strongest.
+   */
+  private drawBands(): void {
+    const count = this.engine.getChain().length;
+    const order = [...Array(count).keys()].filter((i) => i !== this.selected);
+    if (this.selected < count) order.push(this.selected);
+
+    const g = this.g;
+    const zero = this.eqY(0);
+    for (const index of order) {
+      if (!this.engine.getBandResponse(index, this.columns, this.bandCurve)) continue;
+      const colour = bandColour(this.theme, index);
+      const selected = index === this.selected && this.options.editable;
+
+      g.beginPath();
+      g.moveTo(0, zero);
+      for (let i = 0; i < this.bandCurve.length; i++) g.lineTo(i, this.eqY(this.bandCurve[i] ?? 0));
+      g.lineTo(this.width, zero);
+      g.closePath();
+      g.fillStyle = withAlpha(colour, selected ? 0.42 : 0.24);
+      g.fill();
+
+      this.strokeCurve(this.bandCurve, withAlpha(colour, selected ? 1 : 0.75), selected ? 1.75 : 1.25, []);
+    }
   }
 
   private strokeCurve(values: Float32Array, colour: string, width: number, dash: number[]): void {

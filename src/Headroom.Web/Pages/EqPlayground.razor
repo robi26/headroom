@@ -22,10 +22,15 @@
     <ListeningNotice />
 }
 
+@if (_experimentError is not null)
+{
+    <p class="error" role="alert">The guided experiment could not be loaded, so the playground starts with its usual settings. @_experimentError</p>
+}
+
 <div class="layout">
     <div class="main">
         <div class="toolbar">
-            <button type="button" id="eq-play" class="btn primary play" disabled="@(!Listening.IsConfigured)"
+            <button type="button" id="eq-play" class="btn primary play" disabled="@(!Ready || !Listening.IsConfigured)"
                     aria-label="@(Playing ? "Stop" : "Play")" @onclick="TogglePlayAsync">
                 @if (Playing)
                 {
@@ -45,7 +50,11 @@
                 <div class="legend">
                     <span><i class="swatch-b-area"></i>B spectrum</span>
                     <span><i class="swatch-a-line"></i>A spectrum</span>
-                    <span><i class="swatch-curve"></i>EQ curve</span>
+                    <span><i class="swatch-curve"></i>EQ curve (all bands)</span>
+                    @if (_plotOptions.ShowBands)
+                    {
+                        <span><i class="swatch-bands"></i>Each band</span>
+                    }
                 </div>
                 <div class="toolbar">
                     <label class="check" for="eq-smoothing">Bands
@@ -56,6 +65,7 @@
                             <option value="24">1/24 oct</option>
                         </select>
                     </label>
+                    <label class="check"><input type="checkbox" id="eq-show-bands" checked="@_plotOptions.ShowBands" @onchange="ToggleBandCurves" /> Band curves</label>
                     <label class="check"><input type="checkbox" checked="@_plotOptions.PeakHold" @onchange="TogglePeakHold" /> Peak hold</label>
                 </div>
             </div>
@@ -80,8 +90,8 @@
             {
                 var index = i;
                 var band = _bands[i];
-                <button type="button" class="band" aria-pressed="@(index == _selected ? "true" : "false")" @onclick="() => SelectAsync(index)">
-                    <span class="label">@(index + 1) · @KindName(band.Kind)</span>
+                <button type="button" class="band" style="--band: @BandColour(index)" aria-pressed="@(index == _selected ? "true" : "false")" @onclick="() => SelectAsync(index)">
+                    <span class="label"><i class="band-dot" aria-hidden="true"></i>@(index + 1) · @KindName(band.Kind)</span>
                     <span class="mono value">@AudioFormat.Hz(band.FrequencyHz)</span>
                     <span class="mono muted small">@AudioFormat.Db(band.GainDb)@(band.Kind == FilterKind.Peaking ? $" · Q {AudioFormat.Q(band.Q)}" : "")</span>
                 </button>
@@ -95,9 +105,9 @@
             }
         </div>
 
-        <section class="card editor" aria-labelledby="band-title">
+        <section class="card editor" style="--band: @BandColour(_selected)" aria-labelledby="band-title">
             <div class="editor-head">
-                <h2 id="band-title">Band @(_selected + 1)</h2>
+                <h2 id="band-title"><i class="band-dot" aria-hidden="true"></i>Band @(_selected + 1)</h2>
                 <div class="toolbar">
                     <SegmentedControl TValue="FilterKind" Label="Filter type" Options="KindOptions" Value="Selected.Kind" ValueChanged="SetKindAsync" />
                     <button type="button" class="btn" disabled="@(!EqBands.CanRemove(_bands))"
@@ -199,6 +209,7 @@
     private Experiment? _experiment;
     private int _step;
     private bool _loaded;
+    private string? _experimentError;
 
     private ProcessorSpec Selected => _bands[_selected];
 
@@ -208,7 +219,16 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _experiment = await Experiments.FindAsync(ExperimentId);
+        try
+        {
+            _experiment = await Experiments.FindAsync(ExperimentId);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException)
+        {
+            _experiment = null;
+            _experimentError = ex.Message;
+        }
+
         if (_experiment is { Tool: ExperimentTool.Eq })
         {
             ApplyStepState(_experiment.Steps[0]);
@@ -261,10 +281,18 @@
         }
     });
 
-    private Task UpdateSelectedAsync(ProcessorSpec band) => PushBandsAsync(EqBands.Replace(_bands, _selected, band), _selected);
+    /// <summary>
+    /// Changes the selected band. The change is applied to the bands as they are when the command
+    /// runs, so two quick edits (gain, then frequency) never undo each other.
+    /// </summary>
+    private Task UpdateSelectedAsync(Func<ProcessorSpec, ProcessorSpec> change) =>
+        PushBandsAsync(() => (EqBands.Replace(_bands, _selected, change(_bands[_selected])), _selected));
 
-    private Task PushBandsAsync(IReadOnlyList<ProcessorSpec> bands, int selected) => RunAsync(async () =>
+    private Task PushBandsAsync(IReadOnlyList<ProcessorSpec> bands, int selected) => PushBandsAsync(() => (bands, selected));
+
+    private Task PushBandsAsync(Func<(IReadOnlyList<ProcessorSpec> Bands, int Selected)> next) => RunAsync(async () =>
     {
+        var (bands, selected) = next();
         _bands = bands;
         _selected = Math.Clamp(selected, 0, bands.Count - 1);
         if (_plot is not null)
@@ -279,27 +307,23 @@
 
     private Task OnFrequencyInput(ChangeEventArgs e) =>
         ParsePosition(e) is { } p
-            ? UpdateSelectedAsync(Selected with { FrequencyHz = EqBands.RoundFrequency(FrequencyScale.FromUnit(p / 1000)) })
+            ? UpdateSelectedAsync(b => b with { FrequencyHz = EqBands.RoundFrequency(FrequencyScale.FromUnit(p / 1000)) })
             : Task.CompletedTask;
 
     private Task OnGainInput(ChangeEventArgs e) =>
-        ParsePosition(e) is { } gain ? UpdateSelectedAsync(Selected with { GainDb = gain }) : Task.CompletedTask;
+        ParsePosition(e) is { } gain ? UpdateSelectedAsync(b => b with { GainDb = gain }) : Task.CompletedTask;
 
     private Task OnQInput(ChangeEventArgs e) =>
         ParsePosition(e) is { } p
-            ? UpdateSelectedAsync(Selected with { Q = Math.Round(QScale.FromUnit(p / 1000), 2) })
+            ? UpdateSelectedAsync(b => b with { Q = Math.Round(QScale.FromUnit(p / 1000), 2) })
             : Task.CompletedTask;
 
-    private Task SetKindAsync(FilterKind kind) => UpdateSelectedAsync(Selected with { Kind = kind });
+    private Task SetKindAsync(FilterKind kind) => UpdateSelectedAsync(b => b with { Kind = kind });
 
-    private Task AddBandAsync()
-    {
-        var (bands, index) = EqBands.Add(_bands);
-        return PushBandsAsync(bands, index);
-    }
+    private Task AddBandAsync() => PushBandsAsync(() => EqBands.CanAdd(_bands) ? EqBands.Add(_bands) : (_bands, _selected));
 
-    private Task RemoveBandAsync() =>
-        PushBandsAsync(EqBands.Remove(_bands, _selected), Math.Max(0, _selected - 1));
+    private Task RemoveBandAsync() => PushBandsAsync(() =>
+        EqBands.CanRemove(_bands) ? (EqBands.Remove(_bands, _selected), Math.Max(0, _selected - 1)) : (_bands, _selected));
 
     private Task SetMonitorAsync(MonitorPath path) => RunAsync(async () =>
     {
@@ -324,6 +348,12 @@
 
     private void TogglePeakHold(ChangeEventArgs e) =>
         _plotOptions = _plotOptions with { PeakHold = e.Value is true };
+
+    private void ToggleBandCurves(ChangeEventArgs e) =>
+        _plotOptions = _plotOptions with { ShowBands = e.Value is true };
+
+    /// <summary>Same colour as the band's curve and node on the plot (tokens --band-1 to --band-5).</summary>
+    private static string BandColour(int index) => $"var(--band-{(index % 5) + 1})";
 
     // ------------------------------------------------------------ experiments
 

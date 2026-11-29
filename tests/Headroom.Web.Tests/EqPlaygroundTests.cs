@@ -45,6 +45,18 @@ public class EqPlaygroundTests : WebTestContext
     }
 
     [Fact]
+    public void Band_curves_are_shown_by_default_and_can_be_hidden()
+    {
+        var cut = Render<EqPlayground>();
+        Assert.True(Engine.Plot.Options.ShowBands);
+        Assert.Equal("--band: var(--band-2)", cut.FindAll(".band")[1].GetAttribute("style"));
+
+        cut.Find("#eq-show-bands").Change(false);
+
+        Assert.False(Engine.Plot.Options.ShowBands);
+    }
+
+    [Fact]
     public void Adding_bands_stops_at_five()
     {
         var cut = Render<EqPlayground>();
@@ -128,19 +140,60 @@ public class EqPlaygroundTests : WebTestContext
     }
 
     [Fact]
-    public async Task The_plot_waits_for_a_slowly_loading_experiment_before_it_attaches()
+    public async Task The_plot_and_Play_wait_for_a_slowly_loading_experiment()
     {
         // In the browser the experiment list arrives over HTTP, after the first render.
+        GivenListeningSetup();
         var slow = new SlowCatalog();
         Services.AddSingleton<IExperimentCatalog>(slow);
         Services.GetRequiredService<NavigationManager>().NavigateTo("explore/eq?experiment=what-q-does");
 
         var cut = Render<EqPlayground>();
         Assert.Empty(Engine.Plots);
+        Assert.True(cut.Find("#eq-play").HasAttribute("disabled"));
 
         await cut.InvokeAsync(slow.Release);
 
         Assert.Equal(4.32, Assert.Single(Engine.Plot.InitialBands).Q);
+        Assert.False(cut.Find("#eq-play").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void An_experiment_that_cannot_be_loaded_leaves_a_working_playground()
+    {
+        Services.AddSingleton<IExperimentCatalog>(new FailingCatalog());
+        Services.GetRequiredService<NavigationManager>().NavigateTo("explore/eq?experiment=what-q-does");
+
+        var cut = Render<EqPlayground>();
+
+        Assert.Contains("could not be loaded", cut.Find("[role=alert]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("chain:4", Engine.Calls);
+        Assert.Equal(EqBands.Default, Engine.Plot.InitialBands);
+    }
+
+    [Fact]
+    public async Task Quick_edits_while_a_command_runs_do_not_undo_each_other()
+    {
+        GivenListeningSetup();
+        var cut = Render<EqPlayground>();
+        cut.FindAll(".band")[1].Click();
+        Engine.PlayGate = new TaskCompletionSource();
+
+        var play = cut.Find("#eq-play").ClickAsync(new());
+        var gain = cut.Find("#eq-gain").InputAsync(new ChangeEventArgs { Value = "6" });
+        var frequency = cut.Find("#eq-freq").InputAsync(new ChangeEventArgs { Value = "700" });
+        Engine.PlayGate.SetResult();
+        await Task.WhenAll(play, gain, frequency);
+
+        var band = Engine.Plot.SetBandsCalls[^1].Bands[1];
+        Assert.Equal(6, band.GainDb);
+        Assert.NotEqual(500, band.FrequencyHz);
+    }
+
+    private sealed class FailingCatalog : IExperimentCatalog
+    {
+        public Task<IReadOnlyList<Experiment>> GetAllAsync() =>
+            Task.FromException<IReadOnlyList<Experiment>>(new HttpRequestException("Network error"));
     }
 
     private sealed class SlowCatalog : IExperimentCatalog

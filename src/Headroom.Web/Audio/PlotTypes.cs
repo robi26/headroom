@@ -9,13 +9,14 @@ public sealed record PlotOptions(
     bool ShowA,
     bool ShowB,
     double SmoothingOctaves = 1.0 / 6,
-    bool PeakHold = false)
+    bool PeakHold = false,
+    bool ShowBands = true)
 {
-    /// <summary>EQ playground: both spectra, the curve and draggable band nodes.</summary>
+    /// <summary>EQ playground: both spectra, each band's curve, the summed curve and draggable band nodes.</summary>
     public static PlotOptions Equaliser { get; } = new(Editable: true, ShowCurve: true, ShowA: true, ShowB: true);
 
     /// <summary>A single spectrum (path A), e.g. for the tone generator.</summary>
-    public static PlotOptions Spectrum { get; } = new(Editable: false, ShowCurve: false, ShowA: true, ShowB: false);
+    public static PlotOptions Spectrum { get; } = new(Editable: false, ShowCurve: false, ShowA: true, ShowB: false, ShowBands: false);
 }
 
 /// <summary>Live handle to an attached analyzer plot.</summary>

@@ -56,6 +56,9 @@ public class SetupTests : WebTestContext
     [InlineData("//evil.example", false)]
     [InlineData("/\\evil.example", false)]
     [InlineData("https://evil.example", false)]
+    [InlineData("/http:evil.example", false)]
+    [InlineData("/javascript:alert(1)", false)]
+    [InlineData("/explore/eq?note=a:b", true)]
     [InlineData("explore", false)]
     [InlineData(null, false)]
     public void Only_returns_to_paths_inside_the_app(string? url, bool allowed) =>

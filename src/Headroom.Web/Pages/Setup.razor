@@ -36,7 +36,7 @@
         <li>Fine-tune with the slider below if you like. Then leave the volume there while you practise.</li>
     </ol>
     <div class="toolbar">
-        <button type="button" id="setup-play" class="btn primary" @onclick="TogglePlayAsync">@(Playing ? "Stop noise" : "Play reference noise")</button>
+        <button type="button" id="setup-play" class="btn primary" disabled="@(!Ready)" @onclick="TogglePlayAsync">@(Playing ? "Stop noise" : "Play reference noise")</button>
         <LevelMeter />
     </div>
     <div class="field level">
@@ -115,15 +115,21 @@
         _saved = true;
         if (IsLocalPath(ReturnUrl))
         {
-            Navigation.NavigateTo(ReturnUrl!.TrimStart('/'));
+            // Absolute on this app's base, so the target can never be read as another site.
+            Navigation.NavigateTo(Navigation.BaseUri + ReturnUrl!.TrimStart('/'));
         }
     }
 
     /// <summary>Only paths inside the app, never another site (open redirect).</summary>
-    internal static bool IsLocalPath(string? url) =>
-        !string.IsNullOrEmpty(url)
-        && url.StartsWith('/')
-        && !url.StartsWith("//", StringComparison.Ordinal)
-        && !url.StartsWith("/\\", StringComparison.Ordinal)
-        && !url.Contains("://", StringComparison.Ordinal);
+    internal static bool IsLocalPath(string? url)
+    {
+        if (string.IsNullOrEmpty(url) || !url.StartsWith('/') || url.StartsWith("//", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        // No backslashes, and no scheme-like colon before the query ("/http:evil.example", "/javascript:...").
+        var path = url.Split('?', '#')[0];
+        return !path.Contains('\\', StringComparison.Ordinal) && !path.Contains(':', StringComparison.Ordinal);
+    }
 }
