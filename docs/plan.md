@@ -18,7 +18,7 @@ It starts with frequencies and EQ; compressors come later. Decisions are recorde
 - Engine: sources (sine, pink noise, bundled clips), A/B paths with crossfade, biquad chain, smoothed parameters (ADR-0003).
 - Visuals and widgets: spectrum analyzer, A/B spectrum overlay, EQ curve with draggable nodes, level meters (ADR-0010).
 - Master limiter, first-run calibration and device choice (ADR-0008).
-- **Explore**: parametric EQ playground and a tone generator with frequency slider; the first 3–5 guided experiments.
+- **Explore**: parametric EQ playground with 1–5 bands (add/remove, each low shelf, bell or high shelf) and a tone generator with frequency slider; the first 3–5 guided experiments.
 
 ### M2: First exercises
 - **Frequency recognition** and **EQ boost/cut identification** with octave bands; sessions and results in IndexedDB (ADR-0004, ADR-0007).
