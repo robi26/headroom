@@ -1,0 +1,151 @@
+@page "/playground"
+@inject IAudioEngine Engine
+
+<PageTitle>Component playground · Headroom</PageTitle>
+
+<div class="intro">
+    <span class="label">Development</span>
+    <h1>Component playground</h1>
+    <p class="muted">Design tokens and base components (ADR-0005), plus a smoke test for the audio engine (ADR-0003).</p>
+</div>
+
+<section class="card block" aria-labelledby="colours">
+    <h2 id="colours">Colour tokens</h2>
+    <ul class="swatches">
+        @foreach (var token in ColourTokens)
+        {
+            <li>
+                <span class="swatch" style="background: var(@token)"></span>
+                <span class="mono">@token</span>
+            </li>
+        }
+    </ul>
+</section>
+
+<section class="card block" aria-labelledby="type">
+    <h2 id="type">Type</h2>
+    <p class="label">Label · 11px uppercase</p>
+    <p style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600">Display · What Q does</p>
+    <p>Body · A high Q affects a narrow slice of the spectrum and sounds like a resonance.</p>
+    <p class="mono">Mono · 1.2 kHz · +6.0 dB · Q 1.41</p>
+</section>
+
+<section class="card block" aria-labelledby="controls">
+    <h2 id="controls">Controls</h2>
+    <div class="row">
+        <button type="button" class="btn primary">Primary</button>
+        <button type="button" class="btn">Secondary</button>
+        <button type="button" class="btn" disabled>Disabled</button>
+        <span class="chip">Chip</span>
+    </div>
+    <div class="row">
+        <SegmentedControl TValue="string" Label="Demo" Options="DemoOptions" Value="_demo" ValueChanged="v => _demo = v" />
+        <span class="mono muted">Selected: @_demo</span>
+    </div>
+</section>
+
+<section class="card block" aria-labelledby="engine">
+    <h2 id="engine">Audio engine</h2>
+    <p class="muted">Path B has a +6 dB bell at 1 kHz (Q 1.41, one octave). Switch between A and B while it plays: there should be no click and no gap.</p>
+    <div class="row">
+        @if (!_started)
+        {
+            <button type="button" id="audio-start" class="btn primary" @onclick="StartAsync">Start audio</button>
+        }
+        else
+        {
+            <button type="button" id="audio-play" class="btn primary" @onclick="TogglePlayAsync">@(_playing ? "Stop" : "Play")</button>
+        }
+        <SegmentedControl TValue="SourceChoice" Label="Source" Options="SourceOptions" Value="_source" ValueChanged="SetSourceAsync" Disabled="!_started" />
+        <SegmentedControl TValue="MonitorPath" Label="Monitor" Options="MonitorOptions" Value="_monitor" ValueChanged="SetMonitorAsync" Disabled="!_started" />
+    </div>
+    <p class="mono muted" role="status">@_status</p>
+</section>
+
+@code {
+    private enum SourceChoice { PinkNoise, Sine1k }
+
+    private static readonly string[] ColourTokens =
+    [
+        "--ground", "--panel", "--panel-2", "--line", "--text", "--muted", "--label",
+        "--a", "--b", "--good", "--near", "--bad",
+    ];
+
+    private static readonly IReadOnlyList<SegmentOption<string>> DemoOptions =
+        [new("low", "Low shelf"), new("bell", "Bell"), new("high", "High shelf")];
+
+    private static readonly IReadOnlyList<SegmentOption<SourceChoice>> SourceOptions =
+        [new(SourceChoice.PinkNoise, "Pink noise"), new(SourceChoice.Sine1k, "Sine 1 kHz")];
+
+    private static readonly IReadOnlyList<SegmentOption<MonitorPath>> MonitorOptions =
+        [new(MonitorPath.A, "A · Original"), new(MonitorPath.B, "B · With EQ")];
+
+    private static readonly IReadOnlyList<ProcessorSpec> DemoChain =
+        [new(FilterKind.Peaking, 1000, 6, 1.41)];
+
+    private string _demo = "bell";
+    private bool _started;
+    private bool _playing;
+    private SourceChoice _source = SourceChoice.PinkNoise;
+    private MonitorPath _monitor = MonitorPath.A;
+    private string _status = "Audio is off. Browsers only allow sound after a click.";
+
+    private Task StartAsync() => RunAsync(async () =>
+    {
+        await Engine.StartAsync();
+        await Engine.SetSourceAsync(ToSpec(_source));
+        await Engine.SetChainAsync(DemoChain);
+        await Engine.SetMonitorAsync(_monitor);
+        _started = true;
+        _status = "Audio ready.";
+    });
+
+    private Task TogglePlayAsync() => RunAsync(async () =>
+    {
+        if (_playing)
+        {
+            await Engine.StopAsync();
+        }
+        else
+        {
+            await Engine.PlayAsync();
+        }
+
+        _playing = !_playing;
+        _status = _playing ? $"Playing {Describe(_source)} on path {_monitor}." : "Stopped.";
+    });
+
+    private Task SetSourceAsync(SourceChoice source) => RunAsync(async () =>
+    {
+        _source = source;
+        await Engine.SetSourceAsync(ToSpec(source));
+    });
+
+    private Task SetMonitorAsync(MonitorPath path) => RunAsync(async () =>
+    {
+        _monitor = path;
+        await Engine.SetMonitorAsync(path);
+        if (_playing)
+        {
+            _status = $"Playing {Describe(_source)} on path {path}.";
+        }
+    });
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (JSException ex)
+        {
+            _status = $"Audio engine error: {ex.Message}";
+        }
+    }
+
+    private static SourceSpec ToSpec(SourceChoice choice) =>
+        choice == SourceChoice.Sine1k ? SourceSpec.Sine(1000) : SourceSpec.PinkNoise;
+
+    private static string Describe(SourceChoice choice) =>
+        choice == SourceChoice.Sine1k ? "a 1 kHz sine" : "pink noise";
+}

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Domain logic: exercises, scoring, frequencies, processor specs. No UI, no JS (ADR-0002). -->
+
+</Project>

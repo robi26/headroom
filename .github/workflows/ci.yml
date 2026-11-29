@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/audio-engine/package-lock.json
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: "Audio engine: install"
+        working-directory: src/audio-engine
+        run: npm ci
+
+      - name: "Audio engine: typecheck and test"
+        working-directory: src/audio-engine
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: .NET build (includes the audio engine bundle)
+        run: dotnet build --configuration Release
+
+      - name: .NET test
+        run: dotnet test --configuration Release --no-build
