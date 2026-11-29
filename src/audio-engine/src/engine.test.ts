@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AudioEngine, RELEASE_SECONDS, TIME_CONSTANT } from './engine';
+import {
+  AudioEngine,
+  DEFAULT_OUTPUT_DB,
+  FREQUENCY_TIME_CONSTANT,
+  LIMITER_PROCESSOR_NAME,
+  RELEASE_SECONDS,
+  TIME_CONSTANT,
+} from './engine';
+import { LIMITER_PROCESSOR } from './limiterDsp';
 import { dbToGain } from './decibels';
-import { FakeAudioContext, type ParamEvent } from './testing/fakeAudioContext';
+import { FakeAudioBuffer, FakeAudioContext, FakeBufferSource, type ParamEvent } from './testing/fakeAudioContext';
 
 // Expected voice-gain automation. A fade is always setTargetAtTime with the engine's time
 // constant; an immediate jump (setValueAtTime to a non-zero level) or a cancellation would
@@ -15,7 +23,7 @@ describe('AudioEngine playback lifecycle', () => {
 
   beforeEach(async () => {
     ctx = new FakeAudioContext();
-    engine = new AudioEngine(() => ctx as unknown as AudioContext);
+    engine = new AudioEngine({ createContext: () => ctx as unknown as AudioContext });
     await engine.start();
   });
 
@@ -99,5 +107,119 @@ describe('AudioEngine playback lifecycle', () => {
     for (const source of ctx.sources) {
       expect(source.voiceGain.gain.events.filter((e) => e.kind === 'cancel')).toEqual([]);
     }
+  });
+});
+
+describe('AudioEngine graph and controls', () => {
+  let ctx: FakeAudioContext;
+  let engine: AudioEngine;
+  const loads: string[] = [];
+
+  beforeEach(() => {
+    ctx = new FakeAudioContext();
+    loads.length = 0;
+    engine = new AudioEngine({
+      createContext: () => ctx as unknown as AudioContext,
+      loadArrayBuffer: async (url) => {
+        loads.push(url);
+        return new ArrayBuffer(8);
+      },
+    });
+  });
+
+  it('uses the same processor name as the limiter worklet', () => {
+    expect(LIMITER_PROCESSOR_NAME).toBe(LIMITER_PROCESSOR);
+  });
+
+  it('prepares the graph without resuming, and only once', async () => {
+    let created = 0;
+    engine = new AudioEngine({ createContext: () => (created++, ctx as unknown as AudioContext) });
+    await Promise.all([engine.prepare(), engine.prepare()]);
+    expect(created).toBe(1);
+    expect(ctx.resumeCalls).toBe(0);
+    expect(engine.getAnalysers()).not.toBeNull();
+
+    await engine.start();
+    expect(ctx.resumeCalls).toBe(1);
+    expect(created).toBe(1);
+  });
+
+  it('falls back to the compressor limiter when worklets are unavailable', async () => {
+    await engine.prepare();
+    expect(engine.getStatus().limiter).toBe('fallback');
+  });
+
+  it('keeps a chain and monitor set before preparing, and builds them later', async () => {
+    engine.setChain([{ kind: 'peaking', frequencyHz: 1000, gainDb: 6, q: 1.41 }]);
+    engine.setMonitor('b');
+    await engine.prepare();
+
+    expect(ctx.biquads).toHaveLength(1);
+    expect(ctx.biquads[0]!.gain.value).toBe(6);
+    expect(engine.getChain()).toEqual([{ kind: 'peaking', frequencyHz: 1000, gainDb: 6, q: 1.41 }]);
+  });
+
+  it('sums the band responses of the real filter nodes', async () => {
+    await engine.prepare();
+    engine.setChain([
+      { kind: 'peaking', frequencyHz: 500, gainDb: 6, q: 1 },
+      { kind: 'highshelf', frequencyHz: 8000, gainDb: -2, q: 0.7 },
+    ]);
+    const out = new Float32Array(3);
+    expect(engine.getChainResponse(new Float32Array([100, 1000, 10000]), out)).toBe(true);
+    expect(Array.from(out).map((v) => Math.round(v * 10) / 10)).toEqual([4, 4, 4]);
+  });
+
+  it('glides the output level and clamps it', async () => {
+    await engine.start();
+    engine.setOutputLevel(-12);
+    engine.setOutputLevel(+20);
+    const master = ctx.gains.find((g) => g.gain.events.some((e) => e.kind === 'target' && e.value === Math.pow(10, -12 / 20)));
+    expect(master).toBeDefined();
+    expect(master!.gain.events.at(-1)).toMatchObject({ kind: 'target', value: 1 });
+    expect(DEFAULT_OUTPUT_DB).toBe(-6);
+  });
+
+  it('glides a playing tone to a new frequency without a new voice', async () => {
+    await engine.start();
+    await engine.setSource({ kind: 'sine', frequencyHz: 440 });
+    engine.play();
+    ctx.currentTime = 1;
+    engine.setToneFrequency(880);
+
+    expect(ctx.sources).toHaveLength(1);
+    const osc = ctx.sources[0] as unknown as { frequency: { value: number; events: ParamEvent[] } };
+    expect(osc.frequency.value).toBe(440);
+    expect(osc.frequency.events).toEqual([{ kind: 'target', value: 880, time: 1, timeConstant: FREQUENCY_TIME_CONSTANT }]);
+  });
+
+  it('loads and decodes a clip once, then loops it', async () => {
+    await engine.start();
+    await engine.setSource({ kind: 'clip', frequencyHz: 0, url: 'audio/drums.opus', gainDb: -3 });
+    await engine.setSource({ kind: 'pink', frequencyHz: 0 });
+    await engine.setSource({ kind: 'clip', frequencyHz: 0, url: 'audio/drums.opus', gainDb: -3 });
+    engine.play();
+
+    expect(loads).toEqual(['audio/drums.opus']);
+    expect(ctx.decodeCalls).toBe(1);
+    const source = ctx.sources[0] as FakeBufferSource;
+    expect(source.buffer).toBeInstanceOf(FakeAudioBuffer);
+    expect(source.loop).toBe(true);
+    expect(source.voiceGain.gain.events.at(-1)).toMatchObject({ value: Math.pow(10, -3 / 20) });
+  });
+
+  it('retries a clip whose load failed', async () => {
+    let attempts = 0;
+    engine = new AudioEngine({
+      createContext: () => ctx as unknown as AudioContext,
+      loadArrayBuffer: async () => {
+        if (attempts++ === 0) throw new Error('offline');
+        return new ArrayBuffer(8);
+      },
+    });
+    await engine.start();
+    await expect(engine.setSource({ kind: 'clip', frequencyHz: 0, url: 'a.opus' })).rejects.toThrow('offline');
+    await engine.setSource({ kind: 'clip', frequencyHz: 0, url: 'a.opus' });
+    expect(attempts).toBe(2);
   });
 });

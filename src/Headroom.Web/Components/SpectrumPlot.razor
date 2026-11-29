@@ -1,0 +1,88 @@
+@implements IAsyncDisposable
+@inject IAudioEngine Engine
+
+@* The TypeScript plot fills this element (ADR-0010); Blazor must not render children into it. *@
+<div class="plot-host" @ref="_host" style="--hr-plot-height: @(Height)px"></div>
+@if (_error is not null)
+{
+    <p class="plot-error" role="alert">The analyzer could not start: @_error</p>
+}
+
+@code {
+    [Parameter] public PlotOptions Options { get; set; } = PlotOptions.Spectrum;
+
+    /// <summary>Bands when the plot attaches. Later changes go through <see cref="SetBandsAsync"/>.</summary>
+    [Parameter] public IReadOnlyList<ProcessorSpec> InitialBands { get; set; } = [];
+
+    [Parameter] public int InitialSelectedBand { get; set; }
+
+    [Parameter] public IPlotListener? Listener { get; set; }
+
+    [Parameter] public int Height { get; set; } = 360;
+
+    private ElementReference _host;
+    private IAnalyzerPlot? _plot;
+    private PlotOptions? _appliedOptions;
+    private (IReadOnlyList<ProcessorSpec> Bands, int Selected)? _pendingBands;
+    private string? _error;
+    private bool _disposed;
+
+    /// <summary>Pushes bands changed in .NET to the plot (and through it, to the audio).</summary>
+    public async ValueTask SetBandsAsync(IReadOnlyList<ProcessorSpec> bands, int selectedBand)
+    {
+        if (_plot is null)
+        {
+            _pendingBands = (bands, selectedBand);
+            return;
+        }
+
+        await _plot.SetBandsAsync(bands, selectedBand);
+    }
+
+    public ValueTask SetSelectedAsync(int selectedBand) =>
+        _plot?.SetSelectedAsync(selectedBand) ?? ValueTask.CompletedTask;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                var plot = await Engine.AttachPlotAsync(_host, Options, InitialBands, InitialSelectedBand, Listener);
+                if (_disposed)
+                {
+                    await plot.DisposeAsync();
+                    return;
+                }
+
+                _plot = plot;
+                _appliedOptions = Options;
+                if (_pendingBands is { } pending)
+                {
+                    _pendingBands = null;
+                    await _plot.SetBandsAsync(pending.Bands, pending.Selected);
+                }
+            }
+            catch (JSException ex)
+            {
+                _error = ex.Message;
+                StateHasChanged();
+            }
+        }
+        else if (_plot is not null && Options != _appliedOptions)
+        {
+            _appliedOptions = Options;
+            await _plot.SetOptionsAsync(Options);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_plot is not null)
+        {
+            await _plot.DisposeAsync();
+            _plot = null;
+        }
+    }
+}

@@ -1,0 +1,47 @@
+@implements IAsyncDisposable
+@inject IAudioEngine Engine
+
+<div class="meter" role="img" aria-label="Output level meter">
+    <span class="label">Out</span>
+    @* Filled by the TypeScript meter (ADR-0010). *@
+    <div class="meter-host" @ref="_host"></div>
+</div>
+
+@code {
+    private ElementReference _host;
+    private IAsyncDisposable? _meter;
+    private bool _disposed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            var meter = await Engine.AttachMeterAsync(_host);
+            if (_disposed)
+            {
+                await meter.DisposeAsync();
+                return;
+            }
+
+            _meter = meter;
+        }
+        catch (JSException)
+        {
+            // The meter is a convenience; the page works without it.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_meter is not null)
+        {
+            await _meter.DisposeAsync();
+        }
+    }
+}

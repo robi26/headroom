@@ -64,3 +64,7 @@
 }
 
 .page:focus { outline: none; }
+
+.listening { margin-left: auto; text-decoration: none; }
+.listening:hover { color: var(--text); border-color: var(--muted); }
+.listening.unset { border-color: var(--b); color: var(--b); }

@@ -1,0 +1,106 @@
+[
+  {
+    "id": "sweep-a-narrow-boost",
+    "title": "Sweep a narrow boost",
+    "tool": "eq",
+    "minutes": 4,
+    "summary": "Move a narrow +9 dB boost across the spectrum and hear how its character changes with frequency.",
+    "source": "pink",
+    "steps": [
+      {
+        "text": "Press play. Band 1 is a +9 dB bell, 1/6 octave wide (Q 8.65), at 250 Hz. You are listening to B, with the EQ.",
+        "bands": [{ "kind": "peaking", "frequencyHz": 250, "gainDb": 9, "q": 8.65 }],
+        "monitor": "b"
+      },
+      {
+        "text": "Drag band 1 slowly to the right, up to about 8 kHz. A narrow boost on noise sounds like a pitched whistle; follow how its pitch rises with the frequency."
+      },
+      {
+        "text": "Stop at a few frequencies and switch between A and B. Where is the boost easiest to hear, and where is it hardest?"
+      },
+      {
+        "text": "Halve the gain to +4.5 dB with the Gain slider and sweep again. Can you still follow it?"
+      }
+    ]
+  },
+  {
+    "id": "what-q-does",
+    "title": "What Q does",
+    "tool": "eq",
+    "minutes": 3,
+    "summary": "Keep the same boost and widen it from 1/3 octave to 2 octaves. Same frequency, very different sound.",
+    "source": "pink",
+    "steps": [
+      {
+        "text": "Press play. A +6 dB bell at 1 kHz with Q 4.32 is 1/3 octave wide. Switch between A and B.",
+        "bands": [{ "kind": "peaking", "frequencyHz": 1000, "gainDb": 6, "q": 4.32 }],
+        "monitor": "b"
+      },
+      {
+        "text": "Now Q 1.41: one octave wide. Same frequency and gain. Watch how much wider the curve is.",
+        "bands": [{ "kind": "peaking", "frequencyHz": 1000, "gainDb": 6, "q": 1.41 }]
+      },
+      {
+        "text": "Q 0.67: two octaves wide. Instead of a single tone, a whole region changes colour.",
+        "bands": [{ "kind": "peaking", "frequencyHz": 1000, "gainDb": 6, "q": 0.67 }]
+      },
+      {
+        "text": "Try your own values with the Q slider or the mouse wheel over the plot. The readout next to Q shows the bandwidth in octaves."
+      }
+    ]
+  },
+  {
+    "id": "boost-versus-cut",
+    "title": "Boost versus cut",
+    "tool": "eq",
+    "minutes": 4,
+    "summary": "Compare a 6 dB boost with a 6 dB cut in the same band, at a low and at a high frequency.",
+    "source": "pink",
+    "steps": [
+      {
+        "text": "Press play and switch between A and B: a +6 dB boost at 500 Hz, one octave wide.",
+        "bands": [{ "kind": "peaking", "frequencyHz": 500, "gainDb": 6, "q": 1.41 }],
+        "monitor": "b"
+      },
+      {
+        "text": "Same band, now cut by 6 dB. Switch between A and B again. Is the change as easy to hear?",
+        "bands": [{ "kind": "peaking", "frequencyHz": 500, "gainDb": -6, "q": 1.41 }]
+      },
+      {
+        "text": "The same pair at 4 kHz. First the boost.",
+        "bands": [{ "kind": "peaking", "frequencyHz": 4000, "gainDb": 6, "q": 1.41 }]
+      },
+      {
+        "text": "Then the cut. Many listeners find cuts harder to hear than boosts; check whether that is true for you, at both frequencies.",
+        "bands": [{ "kind": "peaking", "frequencyHz": 4000, "gainDb": -6, "q": 1.41 }]
+      }
+    ]
+  },
+  {
+    "id": "octaves",
+    "title": "Hear the octave",
+    "tool": "tone",
+    "minutes": 3,
+    "summary": "Doubling the frequency raises a tone by one octave. Learn to hear that step, the unit every EQ band is built on.",
+    "source": "sine",
+    "steps": [
+      { "text": "Press play: a sine tone at 220 Hz.", "frequencyHz": 220 },
+      { "text": "Now 440 Hz, double the frequency: one octave higher.", "frequencyHz": 440 },
+      { "text": "880 Hz, another octave. Each step doubles the frequency, yet it sounds like the same distance.", "frequencyHz": 880 },
+      { "text": "Back to 220 Hz. Use the octave buttons to step up and down, and try to sing or hum the next octave before you press." , "frequencyHz": 220 }
+    ]
+  },
+  {
+    "id": "find-your-upper-limit",
+    "title": "Find your upper limit",
+    "tool": "tone",
+    "minutes": 3,
+    "summary": "Raise a tone slowly until you cannot hear it any more. Knowing your own limit helps you judge the top octaves.",
+    "source": "sine",
+    "steps": [
+      { "text": "Press play: a tone at 8 kHz. Keep your volume where you set it in the listening setup; do not turn it up during this experiment.", "frequencyHz": 8000 },
+      { "text": "Move the frequency slider slowly upwards. Stop when the tone disappears and note the frequency." },
+      { "text": "Come back down from 20 kHz until the tone reappears. The two values bracket your upper limit on this device." , "frequencyHz": 20000 }
+    ]
+  }
+]

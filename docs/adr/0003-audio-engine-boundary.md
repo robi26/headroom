@@ -1,6 +1,7 @@
 # 0003. Audio engine boundary and processing chain
 
 - Status: Accepted
+- Amended by: [0011](0011-analyzer-and-engine-refinements.md)
 - Date: 2026-11-29
 
 ## Context

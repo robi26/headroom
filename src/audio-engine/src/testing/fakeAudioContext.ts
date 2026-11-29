@@ -80,6 +80,20 @@ export class FakeBiquad extends FakeNode {
   readonly frequency = new FakeParam(350);
   readonly gain = new FakeParam(0);
   readonly Q = new FakeParam(1);
+
+  /** Flat response at the current gain, enough to check how the engine combines bands. */
+  getFrequencyResponse(frequencies: Float32Array, magnitude: Float32Array, _phase: Float32Array): void {
+    for (let i = 0; i < frequencies.length; i++) magnitude[i] = Math.pow(10, this.gain.value / 20);
+  }
+}
+
+export class FakeAnalyser extends FakeNode {
+  fftSize = 2048;
+  smoothingTimeConstant = 0.8;
+}
+
+export class FakeAudioBuffer {
+  constructor(readonly source: ArrayBuffer) {}
 }
 
 export class FakeCompressor extends FakeNode {
@@ -116,11 +130,29 @@ export class FakeAudioContext {
   }
 
   createBiquadFilter(): FakeBiquad {
-    return new FakeBiquad();
+    const biquad = new FakeBiquad();
+    this.biquads.push(biquad);
+    return biquad;
   }
 
   createDynamicsCompressor(): FakeCompressor {
     return new FakeCompressor();
+  }
+
+  readonly analysers: FakeAnalyser[] = [];
+
+  createAnalyser(): FakeAnalyser {
+    const analyser = new FakeAnalyser();
+    this.analysers.push(analyser);
+    return analyser;
+  }
+
+  readonly biquads: FakeBiquad[] = [];
+  decodeCalls = 0;
+
+  decodeAudioData(data: ArrayBuffer): Promise<FakeAudioBuffer> {
+    this.decodeCalls++;
+    return Promise.resolve(new FakeAudioBuffer(data));
   }
 
   createBuffer(_channels: number, length: number, sampleRate: number) {
@@ -128,7 +160,12 @@ export class FakeAudioContext {
     return { sampleRate, getChannelData: () => data };
   }
 
+  state: 'suspended' | 'running' | 'closed' = 'suspended';
+  resumeCalls = 0;
+
   resume(): Promise<void> {
+    this.resumeCalls++;
+    this.state = 'running';
     return Promise.resolve();
   }
 

@@ -1,6 +1,7 @@
 # 0010. Visualizations and interactive controls
 
 - Status: Accepted
+- Amended by: [0011](0011-analyzer-and-engine-refinements.md)
 - Date: 2026-11-29
 
 ## Context
