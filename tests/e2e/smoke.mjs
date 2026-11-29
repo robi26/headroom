@@ -1,0 +1,208 @@
+// Browser smoke test: drives the running app in headless Firefox over W3C WebDriver (geckodriver).
+// It checks what unit tests cannot: JS interop, the AudioWorklet limiter, real audio levels,
+// canvas drawing, IndexedDB and the round trip between the TypeScript widgets and .NET.
+//
+// Usually started by tests/e2e/run.sh, which also starts the app and geckodriver.
+//   node tests/e2e/smoke.mjs --app http://localhost:5280 --webdriver http://localhost:4444 --out tests/e2e/artifacts
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+
+const { values: args } = parseArgs({
+  options: {
+    app: { type: 'string', default: 'http://localhost:5280' },
+    webdriver: { type: 'string', default: 'http://localhost:4444' },
+    out: { type: 'string', default: 'tests/e2e/artifacts' },
+  },
+});
+const WD = args.webdriver;
+const APP = args.app;
+const OUT = args.out;
+mkdirSync(OUT, { recursive: true });
+/** W3C WebDriver key for element references. */
+const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
+const results = [];
+let session;
+
+async function wd(method, path, body) {
+  const res = await fetch(`${WD}${path}`, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = await res.json();
+  if (json.value && json.value.error) throw new Error(`${path}: ${json.value.error}: ${json.value.message}`);
+  return json.value;
+}
+
+const s = (path) => `/session/${session}${path}`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const go = (url) => wd('POST', s('/url'), { url: APP + url });
+const exec = (script, args = []) => wd('POST', s('/execute/sync'), { script, args });
+const find = async (css) => (await wd('POST', s('/element'), { using: 'css selector', value: css }))[ELEMENT];
+const click = async (css) => wd('POST', s(`/element/${await find(css)}/click`), {});
+const keys = async (css, text) => wd('POST', s(`/element/${await find(css)}/value`), { text });
+
+async function waitFor(label, fn, timeoutMs = 15000) {
+  const end = Date.now() + timeoutMs;
+  let last;
+  while (Date.now() < end) {
+    try {
+      last = await fn();
+      if (last) return last;
+    } catch (e) {
+      last = e.message;
+    }
+    await sleep(200);
+  }
+  throw new Error(`Timed out waiting for ${label} (last: ${JSON.stringify(last)})`);
+}
+
+function check(name, ok, detail) {
+  results.push({ name, ok: !!ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail === undefined ? '' : `  -> ${JSON.stringify(detail)}`}`);
+}
+
+const meterText = () => text('.hr-meter__text');
+const blazorError = () => exec("const e = document.getElementById('blazor-error-ui'); return e && getComputedStyle(e).display !== 'none';");
+const text = (css) => exec('const e = document.querySelector(arguments[0]); return e ? e.textContent.trim() : null;', [css]);
+
+async function screenshot(name) {
+  const png = await wd('GET', s('/screenshot'));
+  writeFileSync(`${OUT}/${name}.png`, Buffer.from(png, 'base64'));
+}
+
+/** Sum of alpha over the plot canvas: > 0 once something is drawn besides the grid. */
+const canvasInk = () =>
+  exec(`const c = document.querySelector('.hr-plot__canvas'); if (!c) return -1;
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n;`);
+
+try {
+  await waitFor('geckodriver', async () => (await fetch(`${WD}/status`)).ok);
+  const created = await wd('POST', '/session', {
+    capabilities: {
+      alwaysMatch: {
+        browserName: 'firefox',
+        'moz:firefoxOptions': {
+          args: ['-headless', '-width=1440', '-height=1100'],
+          prefs: { 'media.autoplay.default': 0, 'media.autoplay.blocking_policy': 0 },
+        },
+      },
+    },
+  });
+  session = created.sessionId;
+  await wd('POST', s('/window/rect'), { width: 1440, height: 1100 });
+
+  // 1. Playground: engine, worklet limiter, A/B
+  await go('/playground');
+  await waitFor('playground', () => text('#audio-play'));
+  await click('#audio-play');
+  const status = await waitFor('engine status', async () => {
+    const t = await text('[role=status]');
+    return t && t.includes('Limiter:') ? t : null;
+  });
+  check('playground: engine starts and reports a brick-wall limiter', status.includes('brick-wall'), status);
+  await exec("document.querySelectorAll('[aria-label=Monitor] button')[1].click()");
+  await sleep(300);
+  check('playground: switch to path B', (await text('[role=status]')).includes('path B'), await text('[role=status]'));
+  await sleep(800);
+  check('playground: spectrum is drawn while playing', (await canvasInk()) > 1000, await canvasInk());
+  check('playground: no Blazor error', !(await blazorError()));
+  const fonts = await exec(`return ['16px Inter', '16px Sora', '16px "JetBrains Mono"'].map((f) => document.fonts.check(f) && [...document.fonts].some((x) => f.replace(/"/g, '').endsWith(x.family.replace(/"/g, '')) && x.status === 'loaded'));`);
+  check('fonts: Inter, Sora and JetBrains Mono load from the app', fonts.every(Boolean), fonts);
+  await click('#audio-play');
+
+  // 2. Listening setup persists in IndexedDB
+  await go('/setup');
+  await waitFor('setup', () => text('#setup-save'));
+  await exec("document.querySelectorAll('input[type=radio]')[2].click()");
+  await click('#setup-save');
+  await waitFor('chip after save', async () => ((await text('.listening')) ?? '').includes('level set'));
+  await go('/explore');
+  const chip = await waitFor('chip after reload', async () => {
+    const t = await text('.listening');
+    return t && t.includes('level set') ? t : null;
+  });
+  check('setup: saved and still there after a full page load', chip.includes('Laptop speakers'), chip);
+
+  // 3. EQ playground: nodes, play, keyboard on a node reaches .NET, add band
+  await go('/explore/eq');
+  const nodes = await waitFor('EQ nodes', async () => {
+    const n = await exec("return document.querySelectorAll('.hr-plot__node').length");
+    return n > 0 ? n : null;
+  });
+  check('eq: plot shows one node per band', nodes === 4, nodes);
+  check('eq: play is enabled after setup', !(await exec("return document.getElementById('eq-play').disabled")));
+  await click('#eq-play');
+  await sleep(1000);
+  check('eq: spectrum and curve are drawn', (await canvasInk()) > 1000, await canvasInk());
+  const eqMeter = await waitFor('meter level', async () => { const t = await meterText(); return t && t.startsWith('RMS') ? t : null; }, 5000).catch(() => meterText());
+  check('eq: output meter shows a level while playing', String(eqMeter).startsWith('RMS'), eqMeter);
+
+  await exec("document.querySelectorAll('.hr-plot__node')[1].focus()");
+  await keys('.hr-plot__node:nth-of-type(2)', ''); // ArrowUp x4 = +2 dB
+  const bandCard = await waitFor('band card update from the plot', async () => {
+    const t = await exec("return document.querySelectorAll('.band')[1].textContent");
+    return t.includes('+2.0 dB') ? t.replace(/\s+/g, ' ').trim() : null;
+  });
+  check('eq: keyboard change on a plot node reaches .NET', true, bandCard);
+  check('eq: node announces its value',
+    (await exec("return document.querySelectorAll('.hr-plot__node')[1].getAttribute('aria-valuetext')")).includes('+2.0 dB'),
+    await exec("return document.querySelectorAll('.hr-plot__node')[1].getAttribute('aria-valuetext')"));
+
+  await exec("document.querySelector('#eq-gain').value = '9'; document.querySelector('#eq-gain').dispatchEvent(new Event('input', { bubbles: true }))");
+  const nodeAfterSlider = await waitFor('node update from slider', async () => {
+    const t = await exec("return document.querySelectorAll('.hr-plot__node')[1].getAttribute('aria-valuetext')");
+    return t.includes('+9.0 dB') ? t : null;
+  });
+  check('eq: slider change in .NET reaches the plot', true, nodeAfterSlider);
+
+  await click('.band.add');
+  const afterAdd = await waitFor('fifth node', async () => {
+    const n = await exec("return document.querySelectorAll('.hr-plot__node').length");
+    return n === 5 ? n : null;
+  });
+  check('eq: adding a band adds a node', afterAdd === 5, afterAdd);
+  check('eq: no Blazor error', !(await blazorError()));
+  await screenshot('eq-playground');
+  await click('#eq-play');
+
+  // 4. Experiment preset
+  await go('/explore/eq?experiment=what-q-does');
+  const preset = await waitFor('experiment preset', async () => {
+    const t = await exec("const n = document.querySelector('.hr-plot__node'); return n && n.getAttribute('aria-valuetext');");
+    return t && t.includes('Q 4.32') ? t : null;
+  });
+  check('experiment: first step preset is on the plot', true, preset);
+  await screenshot('eq-experiment');
+
+  // 5. Tone generator
+  await go('/explore/tone');
+  await waitFor('tone page', () => exec("return !!document.getElementById('tone-play')"));
+  await sleep(500);
+  const inkBefore = await canvasInk();
+  await click('#tone-play');
+  await click('#tone-octave-up');
+  await sleep(1000);
+  check('tone: octave up shows 2 kHz', (await text('.frequency')) === '2 kHz', await text('.frequency'));
+  const inkAfter = await canvasInk();
+  check('tone: spectrum shows the tone (more than the empty grid)', inkAfter > inkBefore + 300, { inkBefore, inkAfter });
+  const toneMeter = await waitFor('tone meter', async () => { const t = await meterText(); return t && t.startsWith('RMS') ? t : null; }, 5000).catch(() => meterText());
+  check('tone: output meter shows a level while playing', String(toneMeter).startsWith('RMS'), toneMeter);
+  check('tone: button shows Stop while playing', (await exec("return document.getElementById('tone-play').getAttribute('aria-label')")) === 'Stop');
+  check('tone: no Blazor error', !(await blazorError()));
+  await screenshot('tone-generator');
+  await click('#tone-play');
+
+  await go('/');
+  await sleep(500);
+  await screenshot('home');
+} catch (error) {
+  check('run completed', false, error.message);
+} finally {
+  if (session) await wd('DELETE', s('')).catch(() => {});
+}
+
+const failed = results.filter((r) => !r.ok).length;
+console.log(`\n${results.length - failed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

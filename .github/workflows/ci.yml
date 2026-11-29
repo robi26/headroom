@@ -39,3 +39,23 @@ jobs:
 
       - name: .NET test
         run: dotnet test --configuration Release --no-build
+
+      # The runners have Firefox and geckodriver, but no sound device. PulseAudio without hardware
+      # falls back to a null sink, which gives Firefox's AudioContext an output to run against.
+      - name: Audio output for headless Firefox
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+
+      - name: Browser smoke test
+        run: tests/e2e/run.sh
+        env:
+          CONFIGURATION: Release
+
+      - name: Upload browser smoke test screenshots and logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts
+          path: tests/e2e/artifacts
