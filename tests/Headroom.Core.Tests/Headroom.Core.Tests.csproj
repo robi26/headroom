@@ -19,4 +19,9 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The shipped experiments are checked by ExperimentCatalogTests. -->
+    <None Include="..\..\src\Headroom.Web\wwwroot\data\experiments.json" Link="Data\experiments.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

@@ -9,13 +9,13 @@ It starts with frequencies and EQ; compressors come later. Decisions are recorde
 
 ## Milestones
 
-### M0: Foundation
+### M0: Foundation (done)
 - Solution skeleton per ADR-0002 (Core, Web, audio-engine, test projects); TS build hooked into MSBuild.
 - CI: build, xUnit, bUnit, Vitest.
 - Visual design of the main screens (ADR-0005), design tokens, component playground page.
 
-### M1: Audio engine and Explore EQ
-- Engine: sources (sine, pink noise, bundled clips), A/B paths with crossfade, biquad chain, smoothed parameters (ADR-0003).
+### M1: Audio engine and Explore EQ (done, except bundled clips)
+- Engine: sources (sine, pink noise, bundled clips), A/B paths with crossfade, biquad chain, smoothed parameters (ADR-0003). Clip sources work in the engine; the clips themselves still need licensed material (ADR-0006).
 - Visuals and widgets: spectrum analyzer, A/B spectrum overlay, EQ curve with draggable nodes, level meters (ADR-0010).
 - Master limiter, first-run calibration and device choice (ADR-0008).
 - **Explore**: parametric EQ playground with 1–5 bands (add/remove, each low shelf, bell or high shelf) and a tone generator with frequency slider; the first 3–5 guided experiments.

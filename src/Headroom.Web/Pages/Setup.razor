@@ -1,0 +1,135 @@
+@page "/setup"
+@inherits AudioPageBase
+@inject NavigationManager Navigation
+@using Headroom.Core.Formatting
+@using Headroom.Core.Listening
+@using System.Globalization
+
+<PageTitle>Listening setup · Headroom</PageTitle>
+
+<div class="titles">
+    <span class="label">Listening setup</span>
+    <h1>Set a comfortable listening level</h1>
+    <p class="muted intro">Ear training means long sessions with boosts and test tones. Set the level once, and Headroom keeps every exercise around it. A limiter on the output stops sudden peaks.</p>
+</div>
+
+<section class="card step" aria-labelledby="device-title">
+    <h2 id="device-title"><span class="mono num">1</span>What do you listen on?</h2>
+    <div class="devices" role="radiogroup" aria-labelledby="device-title">
+        @foreach (var device in Devices)
+        {
+            var value = device.Device;
+            <label class="device @(value == _device ? "on" : "")">
+                <input type="radio" name="device" checked="@(value == _device)" @onchange="() => _device = value" />
+                <span class="name">@ListeningSetup.DeviceName(value)</span>
+                <span class="muted small">@device.Note</span>
+            </label>
+        }
+    </div>
+</section>
+
+<section class="card step" aria-labelledby="level-title">
+    <h2 id="level-title"><span class="mono num">2</span>Play the reference noise and set the level</h2>
+    <ol class="muted howto">
+        <li>Turn your computer's volume down, then press play.</li>
+        <li>Raise the volume until the noise is clearly audible but comfortable, about as loud as a quiet conversation.</li>
+        <li>Fine-tune with the slider below if you like. Then leave the volume there while you practise.</li>
+    </ol>
+    <div class="toolbar">
+        <button type="button" id="setup-play" class="btn primary" disabled="@(!Ready)" @onclick="TogglePlayAsync">@(Playing ? "Stop noise" : "Play reference noise")</button>
+        <LevelMeter />
+    </div>
+    <div class="field level">
+        <div class="field-head"><label class="label" for="setup-level">Headroom output level</label><span class="mono">@AudioFormat.Db(_levelDb)</span></div>
+        <input id="setup-level" type="range" min="@ListeningSetup.MinOutputLevelDb" max="@ListeningSetup.MaxOutputLevelDb" step="0.5"
+               value="@_levelDb.ToString(CultureInfo.InvariantCulture)" aria-valuetext="@AudioFormat.Db(_levelDb)" @oninput="OnLevelInput" />
+    </div>
+    @if (EngineError is not null)
+    {
+        <p class="error" role="alert">Audio problem: @EngineError</p>
+    }
+</section>
+
+<div class="toolbar">
+    <button type="button" id="setup-save" class="btn primary" @onclick="SaveAsync">Save and continue</button>
+    @if (_saved)
+    {
+        <span role="status" class="muted">
+            Saved@(Listening.StoredForThisVisitOnly ? " for this visit only: your browser does not allow Headroom to store it" : "").
+        </span>
+    }
+</div>
+
+@code {
+    private sealed record DeviceChoice(PlaybackDevice Device, string Note);
+
+    private static readonly DeviceChoice[] Devices =
+    [
+        new(PlaybackDevice.Headphones, "Best for ear training: the full range, no room in between."),
+        new(PlaybackDevice.StudioMonitors, "Full range, if your room is reasonably treated."),
+        new(PlaybackDevice.LaptopSpeakers, "Little low end. Exercises will skip the lowest bands."),
+        new(PlaybackDevice.PhoneSpeakers, "Very little low end. Exercises will skip bands below 250 Hz."),
+    ];
+
+    [SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnUrl { get; set; }
+
+    private PlaybackDevice _device = PlaybackDevice.Headphones;
+    private double _levelDb = ListeningSetup.DefaultOutputLevelDb;
+    private bool _saved;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Listening.LoadAsync();
+        if (Listening.Current is { } current)
+        {
+            _device = current.Device;
+            _levelDb = current.OutputLevelDb;
+        }
+
+        await base.OnInitializedAsync();
+    }
+
+    protected override async Task ConfigureEngineAsync()
+    {
+        await Engine.SetOutputLevelAsync(_levelDb);
+        await Engine.SetChainAsync([]);
+        await Engine.SetMonitorAsync(MonitorPath.A);
+        await Engine.SetSourceAsync(SourceSpec.PinkNoise);
+    }
+
+    private Task OnLevelInput(ChangeEventArgs e)
+    {
+        if (!double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var db))
+        {
+            return Task.CompletedTask;
+        }
+
+        _levelDb = db;
+        return RunAsync(() => Engine.SetOutputLevelAsync(db).AsTask());
+    }
+
+    private async Task SaveAsync()
+    {
+        await StopAsync();
+        await Listening.SaveAsync(_device, _levelDb);
+        _saved = true;
+        if (IsLocalPath(ReturnUrl))
+        {
+            // Absolute on this app's base, so the target can never be read as another site.
+            Navigation.NavigateTo(Navigation.BaseUri + ReturnUrl!.TrimStart('/'));
+        }
+    }
+
+    /// <summary>Only paths inside the app, never another site (open redirect).</summary>
+    internal static bool IsLocalPath(string? url)
+    {
+        if (string.IsNullOrEmpty(url) || !url.StartsWith('/') || url.StartsWith("//", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        // No backslashes, and no scheme-like colon before the query ("/http:evil.example", "/javascript:...").
+        var path = url.Split('?', '#')[0];
+        return !path.Contains('\\', StringComparison.Ordinal) && !path.Contains(':', StringComparison.Ordinal);
+    }
+}

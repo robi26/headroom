@@ -22,4 +22,5 @@ We record every significant decision as an ADR. Format is a light [MADR](https:/
 | 0007 | [Exercise model and scoring](0007-exercise-model-and-scoring.md) | Accepted |
 | 0008 | [Listening safety and loudness matching](0008-listening-safety-and-loudness-matching.md) | Accepted |
 | 0009 | [Two equal modes: Explore and Train](0009-explore-and-train-modes.md) | Accepted |
-| 0010 | [Visualizations and interactive controls](0010-visualizations-and-interactive-controls.md) | Accepted |
+| 0010 | [Visualizations and interactive controls](0010-visualizations-and-interactive-controls.md) | Accepted, amended by 0011 |
+| 0011 | [Analyzer and engine refinements from building M1](0011-analyzer-and-engine-refinements.md) | Proposed |

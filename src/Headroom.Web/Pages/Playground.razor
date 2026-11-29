@@ -1,6 +1,5 @@
 @page "/playground"
-@implements IAsyncDisposable
-@inject IAudioEngine Engine
+@inherits AudioPageBase
 
 <PageTitle>Component playground · Headroom</PageTitle>
 
@@ -49,18 +48,13 @@
     <h2 id="engine">Audio engine</h2>
     <p class="muted">Path B has a +6 dB bell at 1 kHz (Q 1.41, one octave). Switch between A and B while it plays: there should be no click and no gap.</p>
     <div class="row">
-        @if (!_started)
-        {
-            <button type="button" id="audio-start" class="btn primary" @onclick="StartAsync">Start audio</button>
-        }
-        else
-        {
-            <button type="button" id="audio-play" class="btn primary" @onclick="TogglePlayAsync">@(_playing ? "Stop" : "Play")</button>
-        }
-        <SegmentedControl TValue="SourceChoice" Label="Source" Options="SourceOptions" Value="_source" ValueChanged="SetSourceAsync" Disabled="!_started" />
-        <SegmentedControl TValue="MonitorPath" Label="Monitor" Options="MonitorOptions" Value="_monitor" ValueChanged="SetMonitorAsync" Disabled="!_started" />
+        <button type="button" id="audio-play" class="btn primary" disabled="@(!Ready)" @onclick="TogglePlayAndReportAsync">@(Playing ? "Stop" : "Play")</button>
+        <SegmentedControl TValue="SourceChoice" Label="Source" Options="SourceOptions" Value="_source" ValueChanged="SetSourceAsync" />
+        <SegmentedControl TValue="MonitorPath" Label="Monitor" Options="MonitorOptions" Value="_monitor" ValueChanged="SetMonitorAsync" />
+        <LevelMeter />
     </div>
-    <p class="mono muted" role="status">@_status</p>
+    <SpectrumPlot Options="PlaygroundPlot" InitialBands="DemoChain" Height="200" />
+    <p class="mono muted" role="status">@Status</p>
 </section>
 
 @code {
@@ -84,42 +78,41 @@
     private static readonly IReadOnlyList<ProcessorSpec> DemoChain =
         [new(FilterKind.Peaking, 1000, 6, 1.41)];
 
+    /// <summary>Both spectra and the curve, not editable: the demo chain stays fixed.</summary>
+    private static readonly PlotOptions PlaygroundPlot = PlotOptions.Equaliser with { Editable = false };
+
     private string _demo = "bell";
-    private bool _started;
-    private bool _playing;
     private SourceChoice _source = SourceChoice.PinkNoise;
     private MonitorPath _monitor = MonitorPath.A;
-    private string _status = "Audio is off. Browsers only allow sound after a click.";
-    private Task _pending = Task.CompletedTask;
-    private bool _disposed;
+    private EngineStatus? _engineStatus;
 
-    private const ConfigureAwaitOptions ContinueHereSuppressingErrors =
-        ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing;
+    private string Status => EngineError is not null
+        ? $"Audio engine error: {EngineError}"
+        : !Started
+            ? "Audio is off. Browsers only allow sound after a click."
+            : Playing
+                ? $"Playing {Describe(_source)} on path {_monitor}. {Limiter}"
+                : $"Stopped. {Limiter}";
 
-    private Task StartAsync() => RunAsync(async () =>
+    private string Limiter => _engineStatus is null
+        ? ""
+        : $"Limiter: {_engineStatus.Limiter}, {_engineStatus.SampleRate:0} Hz.";
+
+    protected override async Task ConfigureEngineAsync()
     {
-        await Engine.StartAsync();
         await Engine.SetSourceAsync(ToSpec(_source));
         await Engine.SetChainAsync(DemoChain);
         await Engine.SetMonitorAsync(_monitor);
-        _started = true;
-        _status = "Audio ready.";
-    });
+    }
 
-    private Task TogglePlayAsync() => RunAsync(async () =>
+    private async Task TogglePlayAndReportAsync()
     {
-        if (_playing)
+        await TogglePlayAsync();
+        if (Started && _engineStatus is null)
         {
-            await Engine.StopAsync();
+            await RunAsync(async () => _engineStatus = await Engine.GetStatusAsync());
         }
-        else
-        {
-            await Engine.PlayAsync();
-        }
-
-        _playing = !_playing;
-        _status = _playing ? $"Playing {Describe(_source)} on path {_monitor}." : "Stopped.";
-    });
+    }
 
     private Task SetSourceAsync(SourceChoice source) => RunAsync(async () =>
     {
@@ -131,69 +124,7 @@
     {
         _monitor = path;
         await Engine.SetMonitorAsync(path);
-        if (_playing)
-        {
-            _status = $"Playing {Describe(_source)} on path {path}.";
-        }
     });
-
-    /// <summary>
-    /// Runs engine commands one after another, so they reach the engine in click order and
-    /// <see cref="DisposeAsync"/> can wait for the last one.
-    /// </summary>
-    private Task RunAsync(Func<Task> action)
-    {
-        if (_disposed)
-        {
-            return Task.CompletedTask;
-        }
-
-        _pending = RunAfterAsync(_pending, action);
-        return _pending;
-    }
-
-    private async Task RunAfterAsync(Task previous, Func<Task> action)
-    {
-        await previous.ConfigureAwait(ContinueHereSuppressingErrors);
-        try
-        {
-            await action();
-        }
-        catch (JSException ex)
-        {
-            _status = $"Audio engine error: {ex.Message}";
-        }
-    }
-
-    /// <summary>
-    /// The engine is shared and outlives this page, so stop playback when the page goes away
-    /// (otherwise audio keeps running with no Stop button). The engine itself stays alive.
-    /// A command still in flight (e.g. Play) is awaited first, so it cannot start audio after the Stop.
-    /// </summary>
-    public async ValueTask DisposeAsync()
-    {
-        _disposed = true;
-        await _pending.ConfigureAwait(ContinueHereSuppressingErrors);
-
-        if (!_playing)
-        {
-            return;
-        }
-
-        _playing = false;
-        try
-        {
-            await Engine.StopAsync();
-        }
-        catch (JSDisconnectedException)
-        {
-            // The browser tab is closing; the audio stops with it.
-        }
-        catch (JSException)
-        {
-            // Nothing useful to show on a page that is being removed.
-        }
-    }
 
     private static SourceSpec ToSpec(SourceChoice choice) =>
         choice == SourceChoice.Sine1k ? SourceSpec.Sine(1000) : SourceSpec.PinkNoise;

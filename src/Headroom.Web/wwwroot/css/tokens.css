@@ -36,6 +36,14 @@
 
   --focus: #6CA6E8;
 
+  /* EQ bands 1-5: each band's curve, node and card. Chosen apart from --a and --b, which mean A/B. */
+  --band-1: #4CC38A;
+  --band-2: #45C1D1;
+  --band-3: #A193F5;
+  --band-4: #EE84B0;
+  --band-5: #C3D85A;
+  --on-band: #101318;
+
   /* Type */
   --font-display: Sora, Inter, system-ui, sans-serif;
   --font-text: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -96,6 +104,13 @@
   --bad: #C23B2C;
 
   --focus: #2F6FB8;
+
+  --band-1: #1F8F5F;
+  --band-2: #1B8A99;
+  --band-3: #6A5ACD;
+  --band-4: #C2497E;
+  --band-5: #74881A;
+  --on-band: #FFFFFF;
 }
 
 @media (prefers-reduced-motion: reduce) {

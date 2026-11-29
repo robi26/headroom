@@ -1,0 +1,415 @@
+@page "/explore/eq"
+@inherits AudioPageBase
+@implements IPlotListener
+@inject IExperimentCatalog Experiments
+@using Headroom.Core.Eq
+@using Headroom.Core.Experiments
+@using Headroom.Core.Formatting
+@using Headroom.Core.Frequencies
+
+<PageTitle>EQ playground · Headroom</PageTitle>
+
+<div class="page-head">
+    <div class="titles">
+        <span class="label">Explore · Parametric EQ</span>
+        <h1>EQ playground</h1>
+    </div>
+    <SegmentedControl TValue="SourceKind" Label="Source" Options="SourceOptions" Value="_source" ValueChanged="SetSourceAsync" />
+</div>
+
+@if (!Listening.IsConfigured)
+{
+    <ListeningNotice />
+}
+
+@if (_experimentError is not null)
+{
+    <p class="error" role="alert">The guided experiment could not be loaded, so the playground starts with its usual settings. @_experimentError</p>
+}
+
+<div class="layout">
+    <div class="main">
+        <div class="toolbar">
+            <button type="button" id="eq-play" class="btn primary play" disabled="@(!Ready || !Listening.IsConfigured)"
+                    aria-label="@(Playing ? "Stop" : "Play")" @onclick="TogglePlayAsync">
+                @if (Playing)
+                {
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" /></svg>
+                }
+                else
+                {
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
+                }
+            </button>
+            <SegmentedControl TValue="MonitorPath" Label="Monitor" Options="MonitorOptions" Value="_monitor" ValueChanged="SetMonitorAsync" />
+            <LevelMeter />
+        </div>
+
+        <section class="card analyzer" aria-label="Spectrum and EQ curve">
+            <div class="analyzer-head">
+                <div class="legend">
+                    <span><i class="swatch-b-area"></i>B spectrum</span>
+                    <span><i class="swatch-a-line"></i>A spectrum</span>
+                    <span><i class="swatch-curve"></i>EQ curve (all bands)</span>
+                    @if (_plotOptions.ShowBands)
+                    {
+                        <span><i class="swatch-bands"></i>Each band</span>
+                    }
+                </div>
+                <div class="toolbar">
+                    <label class="check" for="eq-smoothing">Bands
+                        <select id="eq-smoothing" value="@_smoothing" @onchange="SetSmoothing">
+                            <option value="3">1/3 oct</option>
+                            <option value="6">1/6 oct</option>
+                            <option value="12">1/12 oct</option>
+                            <option value="24">1/24 oct</option>
+                        </select>
+                    </label>
+                    <label class="check"><input type="checkbox" id="eq-show-bands" checked="@_plotOptions.ShowBands" @onchange="ToggleBandCurves" /> Band curves</label>
+                    <label class="check"><input type="checkbox" checked="@_plotOptions.PeakHold" @onchange="TogglePeakHold" /> Peak hold</label>
+                </div>
+            </div>
+            @if (_loaded)
+            {
+                <SpectrumPlot @ref="_plot" Options="_plotOptions" InitialBands="_bands" InitialSelectedBand="_selected" Listener="this" Height="380" />
+            }
+            else
+            {
+                @* The plot attaches once, with its initial bands: wait until an experiment preset is known. *@
+                <div class="plot-placeholder" aria-hidden="true"></div>
+            }
+            <p class="hint muted">Drag the numbered points, or focus one and use the arrow keys (Shift for bigger steps, Page Up/Down for Q). The mouse wheel over the plot changes Q.</p>
+        </section>
+
+        <div class="bands-head">
+            <span class="label">Bands</span>
+            <span class="mono muted">@_bands.Count of @EqLimits.MaxBands</span>
+        </div>
+        <div class="bands" role="group" aria-label="Bands">
+            @for (var i = 0; i < _bands.Count; i++)
+            {
+                var index = i;
+                var band = _bands[i];
+                <button type="button" class="band" style="--band: @BandColour(index)" aria-pressed="@(index == _selected ? "true" : "false")" @onclick="() => SelectAsync(index)">
+                    <span class="label"><i class="band-dot" aria-hidden="true"></i>@(index + 1) · @KindName(band.Kind)</span>
+                    <span class="mono value">@AudioFormat.Hz(band.FrequencyHz)</span>
+                    <span class="mono muted small">@AudioFormat.Db(band.GainDb)@(band.Kind == FilterKind.Peaking ? $" · Q {AudioFormat.Q(band.Q)}" : "")</span>
+                </button>
+            }
+            @if (EqBands.CanAdd(_bands))
+            {
+                <button type="button" class="band add" @onclick="AddBandAsync">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                    Add band
+                </button>
+            }
+        </div>
+
+        <section class="card editor" style="--band: @BandColour(_selected)" aria-labelledby="band-title">
+            <div class="editor-head">
+                <h2 id="band-title"><i class="band-dot" aria-hidden="true"></i>Band @(_selected + 1)</h2>
+                <div class="toolbar">
+                    <SegmentedControl TValue="FilterKind" Label="Filter type" Options="KindOptions" Value="Selected.Kind" ValueChanged="SetKindAsync" />
+                    <button type="button" class="btn" disabled="@(!EqBands.CanRemove(_bands))"
+                            title="@(EqBands.CanRemove(_bands) ? null : "An EQ keeps at least one band")" @onclick="RemoveBandAsync">
+                        Remove band
+                    </button>
+                </div>
+            </div>
+            <div class="fields">
+                <div class="field">
+                    <div class="field-head"><label class="label" for="eq-freq">Frequency</label><span class="mono">@AudioFormat.Hz(Selected.FrequencyHz)</span></div>
+                    <input id="eq-freq" type="range" min="0" max="1000" step="1" value="@FrequencyPosition"
+                           aria-valuetext="@AudioFormat.Hz(Selected.FrequencyHz)" @oninput="OnFrequencyInput" />
+                </div>
+                <div class="field">
+                    <div class="field-head"><label class="label" for="eq-gain">Gain</label><span class="mono">@AudioFormat.Db(Selected.GainDb)</span></div>
+                    <input id="eq-gain" type="range" min="@(-EqLimits.MaxGainDb)" max="@EqLimits.MaxGainDb" step="0.5" value="@Selected.GainDb.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                           aria-valuetext="@AudioFormat.Db(Selected.GainDb)" @oninput="OnGainInput" />
+                </div>
+                @if (Selected.Kind == FilterKind.Peaking)
+                {
+                    <div class="field">
+                        <div class="field-head">
+                            <label class="label" for="eq-q">Q</label>
+                            <span class="mono">@AudioFormat.Q(Selected.Q) <span class="muted">≈ @AudioFormat.Octaves(FrequencyMath.BandwidthOctavesFromQ(Selected.Q))</span></span>
+                        </div>
+                        <input id="eq-q" type="range" min="0" max="1000" step="1" value="@QPosition"
+                               aria-valuetext="Q @AudioFormat.Q(Selected.Q)" @oninput="OnQInput" />
+                    </div>
+                }
+                else
+                {
+                    <div class="field">
+                        <span class="label">Slope</span>
+                        <span class="muted small">Shelf with slope S = 1, the steepest without overshoot. Q does not apply.</span>
+                    </div>
+                }
+            </div>
+        </section>
+
+        @if (EngineError is not null)
+        {
+            <p class="error" role="alert">Audio problem: @EngineError</p>
+        }
+    </div>
+
+    <aside class="side">
+        @if (_experiment is not null)
+        {
+            <ExperimentPanel Experiment="_experiment" Step="_step" StepChanged="GoToStepAsync" />
+        }
+        else
+        {
+            <section class="card help" aria-labelledby="q-help">
+                <span class="label">What you're changing</span>
+                <h2 id="q-help">Q sets how wide a bell is</h2>
+                <p class="muted">A high Q affects a narrow slice of the spectrum and sounds like a resonance. A low Q changes the tone of a whole region.</p>
+                <table class="mono">
+                    <thead><tr><th scope="col">Q</th><th scope="col">Bandwidth</th></tr></thead>
+                    <tbody>
+                        @foreach (var octaves in new[] { 2.0, 1.0, 1.0 / 3, 1.0 / 6 })
+                        {
+                            <tr><td>@AudioFormat.Q(FrequencyMath.QFromBandwidthOctaves(octaves))</td><td>@BandwidthName(octaves)</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+            <section class="card help">
+                <span class="label">Guided experiments</span>
+                <p class="muted">Short, step-by-step listening tasks with presets.</p>
+                <a href="explore">Browse experiments</a>
+            </section>
+        }
+    </aside>
+</div>
+
+@code {
+    private static readonly LogScale FrequencyScale = LogScale.AudibleFrequencies;
+    private static readonly LogScale QScale = new(EqLimits.MinQ, EqLimits.MaxQ);
+
+    private static readonly IReadOnlyList<SegmentOption<SourceKind>> SourceOptions =
+        [new(SourceKind.PinkNoise, "Pink noise")];
+
+    private static readonly IReadOnlyList<SegmentOption<MonitorPath>> MonitorOptions =
+        [new(MonitorPath.A, "A · Original"), new(MonitorPath.B, "B · With EQ")];
+
+    private static readonly IReadOnlyList<SegmentOption<FilterKind>> KindOptions =
+        [new(FilterKind.LowShelf, "Low shelf"), new(FilterKind.Peaking, "Bell"), new(FilterKind.HighShelf, "High shelf")];
+
+    [SupplyParameterFromQuery(Name = "experiment")] public string? ExperimentId { get; set; }
+
+    private SpectrumPlot? _plot;
+    private IReadOnlyList<ProcessorSpec> _bands = EqBands.Default;
+    private int _selected;
+    private SourceKind _source = SourceKind.PinkNoise;
+    private MonitorPath _monitor = MonitorPath.B;
+    private PlotOptions _plotOptions = PlotOptions.Equaliser;
+    private int _smoothing = 6;
+    private Experiment? _experiment;
+    private int _step;
+    private bool _loaded;
+    private string? _experimentError;
+
+    private ProcessorSpec Selected => _bands[_selected];
+
+    private int FrequencyPosition => (int)Math.Round(FrequencyScale.ToUnit(Selected.FrequencyHz) * 1000);
+
+    private int QPosition => (int)Math.Round(QScale.ToUnit(Selected.Q) * 1000);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _experiment = await Experiments.FindAsync(ExperimentId);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException)
+        {
+            _experiment = null;
+            _experimentError = ex.Message;
+        }
+
+        if (_experiment is { Tool: ExperimentTool.Eq })
+        {
+            ApplyStepState(_experiment.Steps[0]);
+        }
+        else
+        {
+            _experiment = null;
+        }
+
+        _loaded = true;
+        await base.OnInitializedAsync();
+    }
+
+    protected override async Task ConfigureEngineAsync()
+    {
+        await Engine.SetSourceAsync(SourceSpec.PinkNoise);
+        await Engine.SetMonitorAsync(_monitor);
+        await Engine.SetChainAsync(_bands);
+    }
+
+    // ------------------------------------------------------------ plot listener (changes made on the plot)
+
+    public Task OnBandSelectedAsync(int index) => InvokeAsync(() =>
+    {
+        _selected = Math.Clamp(index, 0, _bands.Count - 1);
+        StateHasChanged();
+    });
+
+    /// <summary>The plot has already applied the change to the audio: only mirror it, never push it back.</summary>
+    public Task OnBandChangedAsync(int index, ProcessorSpec band, bool final) => InvokeAsync(() =>
+    {
+        if (index < 0 || index >= _bands.Count)
+        {
+            return;
+        }
+
+        _bands = EqBands.Replace(_bands, index, band);
+        _selected = index;
+        StateHasChanged();
+    });
+
+    // ------------------------------------------------------------ changes made in .NET
+
+    private Task SelectAsync(int index) => RunAsync(async () =>
+    {
+        _selected = index;
+        if (_plot is not null)
+        {
+            await _plot.SetSelectedAsync(index);
+        }
+    });
+
+    /// <summary>
+    /// Changes the selected band. The change is applied to the bands as they are when the command
+    /// runs, so two quick edits (gain, then frequency) never undo each other.
+    /// </summary>
+    private Task UpdateSelectedAsync(Func<ProcessorSpec, ProcessorSpec> change) =>
+        PushBandsAsync(() => (EqBands.Replace(_bands, _selected, change(_bands[_selected])), _selected));
+
+    private Task PushBandsAsync(IReadOnlyList<ProcessorSpec> bands, int selected) => PushBandsAsync(() => (bands, selected));
+
+    private Task PushBandsAsync(Func<(IReadOnlyList<ProcessorSpec> Bands, int Selected)> next) => RunAsync(async () =>
+    {
+        var (bands, selected) = next();
+        _bands = bands;
+        _selected = Math.Clamp(selected, 0, bands.Count - 1);
+        if (_plot is not null)
+        {
+            await _plot.SetBandsAsync(_bands, _selected);
+        }
+        else
+        {
+            await Engine.SetChainAsync(_bands);
+        }
+    });
+
+    private Task OnFrequencyInput(ChangeEventArgs e) =>
+        ParsePosition(e) is { } p
+            ? UpdateSelectedAsync(b => b with { FrequencyHz = EqBands.RoundFrequency(FrequencyScale.FromUnit(p / 1000)) })
+            : Task.CompletedTask;
+
+    private Task OnGainInput(ChangeEventArgs e) =>
+        ParsePosition(e) is { } gain ? UpdateSelectedAsync(b => b with { GainDb = gain }) : Task.CompletedTask;
+
+    private Task OnQInput(ChangeEventArgs e) =>
+        ParsePosition(e) is { } p
+            ? UpdateSelectedAsync(b => b with { Q = Math.Round(QScale.FromUnit(p / 1000), 2) })
+            : Task.CompletedTask;
+
+    private Task SetKindAsync(FilterKind kind) => UpdateSelectedAsync(b => b with { Kind = kind });
+
+    private Task AddBandAsync() => PushBandsAsync(() => EqBands.CanAdd(_bands) ? EqBands.Add(_bands) : (_bands, _selected));
+
+    private Task RemoveBandAsync() => PushBandsAsync(() =>
+        EqBands.CanRemove(_bands) ? (EqBands.Remove(_bands, _selected), Math.Max(0, _selected - 1)) : (_bands, _selected));
+
+    private Task SetMonitorAsync(MonitorPath path) => RunAsync(async () =>
+    {
+        _monitor = path;
+        await Engine.SetMonitorAsync(path);
+    });
+
+    private Task SetSourceAsync(SourceKind kind) => RunAsync(async () =>
+    {
+        _source = kind;
+        await Engine.SetSourceAsync(SourceSpec.PinkNoise);
+    });
+
+    private void SetSmoothing(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var denominator) && denominator is 3 or 6 or 12 or 24)
+        {
+            _smoothing = denominator;
+            _plotOptions = _plotOptions with { SmoothingOctaves = 1.0 / denominator };
+        }
+    }
+
+    private void TogglePeakHold(ChangeEventArgs e) =>
+        _plotOptions = _plotOptions with { PeakHold = e.Value is true };
+
+    private void ToggleBandCurves(ChangeEventArgs e) =>
+        _plotOptions = _plotOptions with { ShowBands = e.Value is true };
+
+    /// <summary>Same colour as the band's curve and node on the plot (tokens --band-1 to --band-5).</summary>
+    private static string BandColour(int index) => $"var(--band-{(index % 5) + 1})";
+
+    // ------------------------------------------------------------ experiments
+
+    private async Task GoToStepAsync(int step)
+    {
+        if (_experiment is null)
+        {
+            return;
+        }
+
+        _step = Math.Clamp(step, 0, _experiment.Steps.Count - 1);
+        var s = _experiment.Steps[_step];
+        if (s.Bands is not null)
+        {
+            await PushBandsAsync(s.Bands, 0);
+        }
+
+        if (s.Monitor is { } monitor)
+        {
+            await SetMonitorAsync(monitor);
+        }
+    }
+
+    private void ApplyStepState(ExperimentStep step)
+    {
+        if (step.Bands is not null)
+        {
+            _bands = step.Bands;
+            _selected = 0;
+        }
+
+        if (step.Monitor is { } monitor)
+        {
+            _monitor = monitor;
+        }
+    }
+
+    // ------------------------------------------------------------ helpers
+
+    private static double? ParsePosition(ChangeEventArgs e) =>
+        double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v)
+            ? v
+            : null;
+
+    private static string KindName(FilterKind kind) => kind switch
+    {
+        FilterKind.LowShelf => "Low shelf",
+        FilterKind.HighShelf => "High shelf",
+        _ => "Bell",
+    };
+
+    private static string BandwidthName(double octaves) => octaves switch
+    {
+        >= 2 => "2 octaves",
+        >= 1 => "1 octave",
+        > 0.3 => "1/3 octave",
+        _ => "1/6 octave",
+    };
+}

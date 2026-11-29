@@ -1,0 +1,2 @@
+.plot-host { min-width: 0; }
+.plot-error { color: var(--bad); font-size: var(--text-s); }

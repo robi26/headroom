@@ -1,6 +1,7 @@
 import { fillPinkNoise } from './pinkNoise';
 import { dbToGain } from './decibels';
-import type { MonitorPath, ProcessorSpec, SourceSpec } from './types';
+import { clamp } from './scales';
+import type { EngineStatus, LimiterKind, MonitorPath, ProcessorSpec, SourceSpec } from './types';
 
 /** A/B crossfade and play/stop/source-change fade length (ADR-0003, ADR-0008). */
 export const FADE_SECONDS = 0.02;
@@ -8,50 +9,101 @@ export const FADE_SECONDS = 0.02;
 export const TIME_CONSTANT = FADE_SECONDS / 3;
 /** A fading voice is stopped after this long: nine time constants, about -78 dB. */
 export const RELEASE_SECONDS = FADE_SECONDS * 3;
-/** Output level before calibration exists (ADR-0008). */
-const DEFAULT_OUTPUT_DB = -6;
+/** Output level until the listening setup sets one (ADR-0008). */
+export const DEFAULT_OUTPUT_DB = -6;
+export const OUTPUT_DB_MIN = -40;
+export const OUTPUT_DB_MAX = 0;
 /** A full-scale sine is loud: keep it near the pink noise reference level (-18 dBFS RMS). */
-const SINE_LEVEL_DB = -18 + 3;
+export const SINE_LEVEL_DB = -18 + 3;
+/** Glide for tone frequency changes: fast enough to follow a slider, slow enough not to click. */
+export const FREQUENCY_TIME_CONSTANT = 0.015;
 const PINK_NOISE_SECONDS = 10;
+const ANALYSER_FFT_SIZE = 8192;
+const METER_FFT_SIZE = 2048;
+
+/** Must match LIMITER_PROCESSOR in limiterDsp.ts (checked by a test). */
+export const LIMITER_PROCESSOR_NAME = 'headroom-limiter';
+const LIMITER_MODULE_FILE = 'limiter-worklet.js';
 
 /** One playing source with its own gain, so it can fade in and out independently. */
 interface Voice {
   node: AudioScheduledSourceNode;
   gain: GainNode;
+  /** Set for sine voices, so the frequency can glide. */
+  frequency: AudioParam | null;
 }
 
 export type ContextFactory = () => AudioContext;
+export type ArrayBufferLoader = (url: string) => Promise<ArrayBuffer>;
+
+export interface EngineDependencies {
+  createContext?: ContextFactory;
+  loadArrayBuffer?: ArrayBufferLoader;
+}
+
+export interface Analysers {
+  /** Path A (reference): the dry input. */
+  a: AnalyserNode;
+  /** Path B: after the processing chain. */
+  b: AnalyserNode;
+  /** What leaves the speakers, after the master level and limiter. */
+  output: AnalyserNode;
+}
 
 /**
  * Signal flow (ADR-0003):
  *
- *   voice (source -> gain) -> input -+-> gainA ---------------------+-> master -> safety limiter -> destination
+ *   voice (source -> gain) -> input -+-> gainA ---------------------+-> master -> limiter -> destination
+ *                                    |                              |                    \-> analyser out
  *                                    +-> chain (biquads) -> gainB --+
+ *                                    \-> analyser A    \-> analyser B
  *
- * Both paths always run; A/B switching only crossfades gainA and gainB, so the
- * playback position is identical and there are no clicks. Play, stop and source
- * changes fade the voice's own gain; an outgoing voice keeps fading out on its own
- * while a new one fades in, so quick stop/play or source switches never cut or overlap
- * at full level.
+ * Both paths always run; A/B switching only crossfades gainA and gainB, so the playback
+ * position is identical and there are no clicks. Play, stop and source changes fade the
+ * voice's own gain; an outgoing voice keeps fading out on its own while a new one fades in.
+ *
+ * prepare() builds the graph with the context still suspended, so widgets can attach to the
+ * analysers and read filter responses before the user presses play; start() resumes it from
+ * a user gesture (autoplay policy).
  */
 export class AudioEngine {
   private ctx: AudioContext | null = null;
+  private preparing: Promise<void> | null = null;
   private input!: GainNode;
   private gainA!: GainNode;
   private gainB!: GainNode;
   private master!: GainNode;
+  private analysers: Analysers | null = null;
+  private limiterKind: LimiterKind = 'fallback';
   private chain: BiquadFilterNode[] = [];
   private chainSpecs: ProcessorSpec[] = [];
   private voice: Voice | null = null;
   private pinkBuffer: AudioBuffer | null = null;
+  private readonly clipLoads = new Map<string, Promise<AudioBuffer>>();
+  private readonly clips = new Map<string, AudioBuffer>();
   private sourceSpec: SourceSpec = { kind: 'pink', frequencyHz: 1000 };
   private monitor: MonitorPath = 'a';
+  private outputDb = DEFAULT_OUTPUT_DB;
+  private readonly createContext: ContextFactory;
+  private readonly loadArrayBuffer: ArrayBufferLoader;
 
-  constructor(private readonly createContext: ContextFactory = () => new AudioContext({ latencyHint: 'interactive' })) {}
+  constructor(dependencies: EngineDependencies = {}) {
+    this.createContext = dependencies.createContext ?? (() => new AudioContext({ latencyHint: 'interactive' }));
+    this.loadArrayBuffer = dependencies.loadArrayBuffer ?? fetchArrayBuffer;
+  }
 
-  /** Creates or resumes the AudioContext. Must be called from a user gesture (autoplay policy). */
+  /** Builds the audio graph with the context suspended. Safe to call more than once. */
+  prepare(): Promise<void> {
+    this.preparing ??= this.build().catch((error: unknown) => {
+      this.preparing = null;
+      throw error;
+    });
+    return this.preparing;
+  }
+
+  /** Prepares the graph and resumes the context. Must be called from a user gesture. */
   async start(): Promise<void> {
-    if (!this.ctx) this.build(this.createContext());
+    await this.prepare();
     await this.ctx!.resume();
   }
 
@@ -59,35 +111,108 @@ export class AudioEngine {
     return this.voice !== null;
   }
 
+  get sampleRate(): number {
+    return this.ctx?.sampleRate ?? 48000;
+  }
+
+  /** Analysers for widgets; null until prepare() has finished. */
+  getAnalysers(): Analysers | null {
+    return this.analysers;
+  }
+
+  getStatus(): EngineStatus {
+    return { limiter: this.limiterKind, sampleRate: this.sampleRate, state: this.ctx?.state ?? 'not-started' };
+  }
+
   /** Changes what plays. While playing, the old source fades out as the new one fades in. */
-  setSource(spec: SourceSpec): void {
-    this.sourceSpec = { ...spec };
+  async setSource(spec: SourceSpec): Promise<void> {
+    const next = { ...spec };
+    if (next.kind === 'clip') {
+      if (!next.url) throw new Error('A clip source needs a url.');
+      if (this.ctx) await this.loadClip(this.ctx, next.url);
+    }
+    this.sourceSpec = next;
     if (this.voice) {
       this.release(this.voice);
       this.voice = this.attack();
     }
   }
 
+  /** Glides the tone generator to a new frequency without restarting the voice. */
+  setToneFrequency(frequencyHz: number): void {
+    this.sourceSpec = { ...this.sourceSpec, frequencyHz };
+    if (this.ctx && this.voice?.frequency) {
+      this.voice.frequency.setTargetAtTime(frequencyHz, this.ctx.currentTime, FREQUENCY_TIME_CONSTANT);
+    }
+  }
+
   /** Sets the processing chain of path B. Same shape: parameters glide; new shape: chain is rebuilt. */
   setChain(chain: ProcessorSpec[]): void {
-    const ctx = this.requireContext();
-    const sameShape =
-      chain.length === this.chainSpecs.length && chain.every((p, i) => p.kind === this.chainSpecs[i]?.kind);
-
-    if (sameShape) {
-      chain.forEach((spec, i) => this.applyParams(this.chain[i]!, spec, ctx.currentTime));
-    } else {
-      this.rebuildChain(chain);
+    const specs = chain.map((p) => ({ ...p }));
+    if (this.ctx) {
+      const sameShape =
+        specs.length === this.chainSpecs.length && specs.every((p, i) => p.kind === this.chainSpecs[i]?.kind);
+      if (sameShape) {
+        specs.forEach((spec, i) => this.applyParams(this.chain[i]!, spec, true));
+      } else {
+        this.rebuildChain(specs);
+      }
     }
-    this.chainSpecs = chain.map((p) => ({ ...p }));
+    this.chainSpecs = specs;
+  }
+
+  getChain(): ProcessorSpec[] {
+    return this.chainSpecs.map((p) => ({ ...p }));
+  }
+
+  /**
+   * Magnitude response of the whole chain in dB at the given frequencies, from the real
+   * BiquadFilterNodes (ADR-0010). Returns false when the graph is not prepared yet.
+   */
+  getChainResponse(frequencies: Float32Array<ArrayBuffer>, outDb: Float32Array): boolean {
+    if (!this.ctx) return false;
+    outDb.fill(0);
+    const { magnitude, phase } = this.responseBuffers(frequencies.length);
+    for (const node of this.chain) {
+      node.getFrequencyResponse(frequencies, magnitude, phase);
+      for (let i = 0; i < outDb.length; i++) outDb[i] = (outDb[i] ?? 0) + 20 * Math.log10(magnitude[i] ?? 1);
+    }
+    return true;
+  }
+
+  /** Magnitude response of one band in dB. */
+  getBandResponse(index: number, frequencies: Float32Array<ArrayBuffer>, outDb: Float32Array): boolean {
+    const node = this.chain[index];
+    if (!node) return false;
+    const { magnitude, phase } = this.responseBuffers(frequencies.length);
+    node.getFrequencyResponse(frequencies, magnitude, phase);
+    for (let i = 0; i < outDb.length; i++) outDb[i] = 20 * Math.log10(magnitude[i] ?? 1);
+    return true;
+  }
+
+  private magnitude = new Float32Array(0);
+  private phase = new Float32Array(0);
+
+  /** Scratch buffers for getFrequencyResponse, reused across animation frames. */
+  private responseBuffers(length: number): { magnitude: Float32Array<ArrayBuffer>; phase: Float32Array<ArrayBuffer> } {
+    if (this.magnitude.length !== length) {
+      this.magnitude = new Float32Array(length);
+      this.phase = new Float32Array(length);
+    }
+    return { magnitude: this.magnitude, phase: this.phase };
   }
 
   setMonitor(path: MonitorPath): void {
-    const ctx = this.requireContext();
     this.monitor = path;
-    const t = ctx.currentTime;
-    this.gainA.gain.setTargetAtTime(path === 'a' ? 1 : 0, t, TIME_CONSTANT);
-    this.gainB.gain.setTargetAtTime(path === 'b' ? 1 : 0, t, TIME_CONSTANT);
+    if (!this.ctx) return;
+    this.glide(this.gainA.gain, path === 'a' ? 1 : 0);
+    this.glide(this.gainB.gain, path === 'b' ? 1 : 0);
+  }
+
+  /** Master output level in dB, from the listening setup (ADR-0008). */
+  setOutputLevel(db: number): void {
+    this.outputDb = clamp(db, OUTPUT_DB_MIN, OUTPUT_DB_MAX);
+    if (this.ctx) this.glide(this.master.gain, dbToGain(this.outputDb));
   }
 
   play(): void {
@@ -106,52 +231,89 @@ export class AudioEngine {
     this.stop();
     await this.ctx?.close();
     this.ctx = null;
+    this.preparing = null;
+    this.analysers = null;
   }
 
-  private build(ctx: AudioContext): void {
-    this.ctx = ctx;
+  private async build(): Promise<void> {
+    const ctx = this.createContext();
+    const limiter = await createLimiter(ctx);
+    this.limiterKind = limiter.kind;
+
     this.input = ctx.createGain();
     this.gainA = ctx.createGain();
     this.gainB = ctx.createGain();
     this.master = ctx.createGain();
     this.gainA.gain.value = this.monitor === 'a' ? 1 : 0;
     this.gainB.gain.value = this.monitor === 'b' ? 1 : 0;
-    this.master.gain.value = dbToGain(DEFAULT_OUTPUT_DB);
+    this.master.gain.value = dbToGain(this.outputDb);
 
-    this.input.connect(this.gainA);
+    this.analysers = {
+      a: createAnalyser(ctx, ANALYSER_FFT_SIZE),
+      b: createAnalyser(ctx, ANALYSER_FFT_SIZE),
+      output: createAnalyser(ctx, METER_FFT_SIZE),
+    };
+
+    // Published before rebuildChain, which needs the context.
+    this.ctx = ctx;
     this.rebuildChain(this.chainSpecs);
     this.gainA.connect(this.master);
     this.gainB.connect(this.master);
-    this.master.connect(createSafetyLimiter(ctx)).connect(ctx.destination);
+    this.master.connect(limiter.node);
+    limiter.node.connect(ctx.destination);
+    limiter.node.connect(this.analysers.output);
+
+    // A clip chosen before the graph existed: load it now, but a failure must not break the graph.
+    // setSource() retries the load, and play() reports a clip that is still missing.
+    if (this.sourceSpec.kind === 'clip' && this.sourceSpec.url) {
+      await this.loadClip(ctx, this.sourceSpec.url).catch(() => undefined);
+    }
   }
 
   private rebuildChain(chain: ProcessorSpec[]): void {
     const ctx = this.requireContext();
+    const analysers = this.analysers!;
     this.input.disconnect();
     this.chain.forEach((node) => node.disconnect());
 
     this.chain = chain.map((spec) => {
       const node = ctx.createBiquadFilter();
       node.type = spec.kind;
-      this.applyParams(node, spec, null);
+      this.applyParams(node, spec, false);
       return node;
     });
 
     this.input.connect(this.gainA);
+    this.input.connect(analysers.a);
     let previous: AudioNode = this.input;
     for (const node of this.chain) {
       previous.connect(node);
       previous = node;
     }
     previous.connect(this.gainB);
+    previous.connect(analysers.b);
   }
 
-  private applyParams(node: BiquadFilterNode, spec: ProcessorSpec, at: number | null): void {
-    const set = (param: AudioParam, value: number) =>
-      at === null ? (param.value = value) : param.setTargetAtTime(value, at, TIME_CONSTANT);
+  private applyParams(node: BiquadFilterNode, spec: ProcessorSpec, smooth: boolean): void {
+    const set = (param: AudioParam, value: number) => (smooth ? this.glide(param, value) : (param.value = value));
     set(node.frequency, spec.frequencyHz);
     set(node.gain, spec.gainDb);
     set(node.Q, spec.q);
+  }
+
+  /**
+   * Glides a parameter while audio runs (no clicks). While the context is suspended its clock stands
+   * still and a glide would never arrive, so the value is set at once: the curve drawn from
+   * getFrequencyResponse() then matches what the user just set, even before the first Play.
+   */
+  private glide(param: AudioParam, value: number): void {
+    const ctx = this.requireContext();
+    if (ctx.state === 'running') {
+      param.setTargetAtTime(value, ctx.currentTime, TIME_CONSTANT);
+    } else {
+      param.cancelScheduledValues(0);
+      param.value = value;
+    }
   }
 
   /** Starts a new voice for the current source and fades it in. */
@@ -162,25 +324,28 @@ export class AudioEngine {
     gain.gain.value = 0;
     gain.gain.setValueAtTime(0, t);
 
+    const spec = this.sourceSpec;
     let node: AudioScheduledSourceNode;
-    let level: number;
-    if (this.sourceSpec.kind === 'sine') {
+    let frequency: AudioParam | null = null;
+    let level = 1;
+    if (spec.kind === 'sine') {
       const osc = ctx.createOscillator();
-      osc.frequency.value = this.sourceSpec.frequencyHz;
+      osc.frequency.value = spec.frequencyHz;
+      frequency = osc.frequency;
       node = osc;
       level = dbToGain(SINE_LEVEL_DB);
     } else {
       const src = ctx.createBufferSource();
-      src.buffer = this.pinkNoiseBuffer(ctx);
+      src.buffer = spec.kind === 'clip' ? this.loadedClip(spec.url!) : this.pinkNoiseBuffer(ctx);
       src.loop = true;
       node = src;
-      level = 1;
+      level = spec.kind === 'clip' ? dbToGain(spec.gainDb ?? 0) : 1;
     }
 
     node.connect(gain).connect(this.input);
     node.start(t);
     gain.gain.setTargetAtTime(level, t, TIME_CONSTANT);
-    return { node, gain };
+    return { node, gain, frequency };
   }
 
   /** Fades a voice out and stops it once it is inaudible. It no longer belongs to the engine. */
@@ -204,17 +369,78 @@ export class AudioEngine {
     return buffer;
   }
 
+  /** Fetches and decodes a clip once; a failed load is forgotten so it can be retried. */
+  private loadClip(ctx: AudioContext, url: string): Promise<AudioBuffer> {
+    let load = this.clipLoads.get(url);
+    if (!load) {
+      load = this.loadArrayBuffer(url)
+        .then((data) => ctx.decodeAudioData(data))
+        .then((buffer) => {
+          this.clips.set(url, buffer);
+          return buffer;
+        });
+      load.catch(() => this.clipLoads.delete(url));
+      this.clipLoads.set(url, load);
+    }
+    return load;
+  }
+
+  private loadedClip(url: string): AudioBuffer {
+    const buffer = this.clips.get(url);
+    if (!buffer) throw new Error(`Clip ${url} is not loaded yet.`);
+    return buffer;
+  }
+
   private requireContext(): AudioContext {
     if (!this.ctx) throw new Error('Audio is not started. Call start() from a user gesture first.');
     return this.ctx;
   }
 }
 
+async function fetchArrayBuffer(url: string): Promise<ArrayBuffer> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Could not load ${url}: HTTP ${response.status}`);
+  return response.arrayBuffer();
+}
+
+function createAnalyser(ctx: AudioContext, fftSize: number): AnalyserNode {
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = fftSize;
+  analyser.smoothingTimeConstant = 0.7;
+  return analyser;
+}
+
 /**
- * Master safety stage (ADR-0008). A fast, hard-kneed compressor as a stand-in;
- * to be replaced by a true brick-wall limiter in an AudioWorklet.
+ * Master safety stage (ADR-0008): the look-ahead brick-wall limiter in an AudioWorklet.
+ * If worklets are unavailable (old browser, insecure context) a fast compressor stands in.
  */
-function createSafetyLimiter(ctx: AudioContext): DynamicsCompressorNode {
+async function createLimiter(ctx: AudioContext): Promise<{ node: AudioNode; kind: LimiterKind }> {
+  if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+    try {
+      await ctx.audioWorklet.addModule(limiterModuleUrl());
+      const node = new AudioWorkletNode(ctx, LIMITER_PROCESSOR_NAME, {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+        channelCount: 2,
+        channelCountMode: 'explicit',
+        channelInterpretation: 'speakers',
+      });
+      return { node, kind: 'brick-wall' };
+    } catch (error) {
+      console.warn('Headroom: brick-wall limiter unavailable, using the fallback compressor.', error);
+    }
+  }
+  return { node: createFallbackLimiter(ctx), kind: 'fallback' };
+}
+
+/** The worklet is emitted next to this bundle. A variable keeps Vite from rewriting the URL at build time. */
+function limiterModuleUrl(): string {
+  const file = LIMITER_MODULE_FILE;
+  return new URL(file, import.meta.url).href;
+}
+
+function createFallbackLimiter(ctx: AudioContext): DynamicsCompressorNode {
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -3;
   limiter.knee.value = 0;

@@ -25,8 +25,11 @@ public class AudioSpecSerializationTests
     [Fact]
     public void SourceSpec_serialises_to_engine_shape()
     {
-        Assert.Equal("""{"kind":"pink","frequencyHz":1000}""", JsonSerializer.Serialize(SourceSpec.PinkNoise, Web));
-        Assert.Equal("""{"kind":"sine","frequencyHz":440}""", JsonSerializer.Serialize(SourceSpec.Sine(440), Web));
+        Assert.Equal("""{"kind":"pink","frequencyHz":1000,"gainDb":0}""", JsonSerializer.Serialize(SourceSpec.PinkNoise, Web));
+        Assert.Equal("""{"kind":"sine","frequencyHz":440,"gainDb":0}""", JsonSerializer.Serialize(SourceSpec.Sine(440), Web));
+        Assert.Equal(
+            """{"kind":"clip","frequencyHz":1000,"url":"audio/drums.opus","gainDb":-3}""",
+            JsonSerializer.Serialize(SourceSpec.Clip("audio/drums.opus", -3), Web));
     }
 
     [Fact]

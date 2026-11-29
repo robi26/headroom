@@ -20,4 +20,8 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\src\Headroom.Web\wwwroot\data\experiments.json" Link="Data\experiments.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

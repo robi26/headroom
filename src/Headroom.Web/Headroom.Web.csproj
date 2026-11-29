@@ -15,6 +15,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Headroom.Web.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
   </ItemGroup>
 
@@ -52,11 +56,15 @@
     <Exec Command="npm run build" WorkingDirectory="$(AudioEngineDir)" />
   </Target>
 
-  <!-- The bundle may not exist when the project is evaluated; add it so static web assets pick it up. -->
+  <!--
+    The bundles (audio-engine.js, limiter-worklet.js, storage.js and source maps) may not exist when
+    the project is evaluated; add them here so static web assets pick them up. The glob runs when
+    the target runs, after the Vite build.
+  -->
   <Target Name="IncludeAudioEngineOutput" AfterTargets="BuildAudioEngine" BeforeTargets="BeforeBuild">
     <ItemGroup>
-      <Content Remove="$(AudioEngineOutput);$(AudioEngineOutput).map" />
-      <Content Include="$(AudioEngineOutput);$(AudioEngineOutput).map" Condition="Exists('$(AudioEngineOutput)')" />
+      <Content Remove="wwwroot\js\**" />
+      <Content Include="wwwroot\js\**" />
     </ItemGroup>
   </Target>
 
