@@ -39,7 +39,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const go = (url) => wd('POST', s('/url'), { url: APP + url });
 const exec = (script, args = []) => wd('POST', s('/execute/sync'), { script, args });
 const find = async (css) => (await wd('POST', s('/element'), { using: 'css selector', value: css }))[ELEMENT];
-const click = async (css) => wd('POST', s(`/element/${await find(css)}/click`), {});
+const clickNow = async (css) => wd('POST', s(`/element/${await find(css)}/click`), {});
 const keys = async (css, text) => wd('POST', s(`/element/${await find(css)}/value`), { text });
 
 async function waitFor(label, fn, timeoutMs = 15000) {
@@ -55,6 +55,15 @@ async function waitFor(label, fn, timeoutMs = 15000) {
     await sleep(200);
   }
   throw new Error(`Timed out waiting for ${label} (last: ${JSON.stringify(last)})`);
+}
+
+/**
+ * Clicks once the element exists and is enabled, like a person would. Pages keep Play disabled
+ * until they have configured the engine, which takes longer on slow CI machines.
+ */
+async function click(css) {
+  await waitFor(`${css} enabled`, () => exec('const e = document.querySelector(arguments[0]); return !!e && !e.disabled;', [css]));
+  await clickNow(css);
 }
 
 function check(name, ok, detail) {
@@ -85,13 +94,32 @@ try {
         browserName: 'firefox',
         'moz:firefoxOptions': {
           args: ['-headless', '-width=1440', '-height=1100'],
-          prefs: { 'media.autoplay.default': 0, 'media.autoplay.blocking_policy': 0 },
+          prefs: {
+            'media.autoplay.default': 0,
+            'media.autoplay.blocking_policy': 0,
+            // Page console output goes to the geckodriver log, which CI uploads on failure.
+            'devtools.console.stdout.content': true,
+          },
         },
       },
     },
   });
   session = created.sessionId;
   await wd('POST', s('/window/rect'), { width: 1440, height: 1100 });
+
+  // 0. Can this browser run Web Audio at all? (CI machines have no sound card.)
+  await go('/');
+  await wd('POST', s('/timeouts'), { script: 15000 });
+  const audio = await wd('POST', s('/execute/async'), {
+    args: [],
+    script: `const done = arguments[arguments.length - 1];
+      const ctx = new AudioContext();
+      const timer = setTimeout(() => done({ state: ctx.state, error: 'resume() did not finish within 5 s' }), 5000);
+      ctx.resume().then(() => { clearTimeout(timer); const state = ctx.state; ctx.close(); done({ state }); },
+                        (e) => { clearTimeout(timer); done({ state: ctx.state, error: String(e) }); });`,
+  });
+  check('audio: an AudioContext can start in this browser', audio.state === 'running', audio);
+  if (audio.state !== 'running') throw new Error('No working audio output; the remaining checks would only time out.');
 
   // 1. Playground: engine, worklet limiter, A/B
   await go('/playground');
@@ -199,6 +227,16 @@ try {
   await screenshot('home');
 } catch (error) {
   check('run completed', false, error.message);
+  if (session) {
+    await screenshot('failure').catch(() => {});
+    const page = await exec(`return {
+        url: location.href,
+        status: document.querySelector('[role=status]')?.textContent ?? null,
+        alerts: [...document.querySelectorAll('[role=alert]')].map((e) => e.textContent.trim()),
+        blazorError: getComputedStyle(document.getElementById('blazor-error-ui')).display !== 'none',
+      };`).catch((e) => ({ error: e.message }));
+    console.log('Page at failure:', JSON.stringify(page));
+  }
 } finally {
   if (session) await wd('DELETE', s('')).catch(() => {});
 }
