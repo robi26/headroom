@@ -21,6 +21,15 @@ The first build runs `npm ci` in `src/audio-engine` and bundles it into `src/Hea
 
 The component playground with design tokens and an audio-engine smoke test is at `/playground`.
 
+On Linux, `dotnet watch` may stop with "The configured user limit (128) on the number of inotify instances has been reached". Raise the limit once:
+
+```sh
+echo 'fs.inotify.max_user_instances = 1024' | sudo tee /etc/sysctl.d/60-inotify.conf
+sudo sysctl --system
+```
+
+Or run without inotify (more CPU): `DOTNET_USE_POLLING_FILE_WATCHER=1 dotnet watch --project src/Headroom.Web`.
+
 | Path | What |
 |---|---|
 | `src/Headroom.Core` | Domain logic: frequencies, processor specs, later exercises and scoring |
