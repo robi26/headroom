@@ -1,0 +1,25 @@
+# Architecture Decision Records
+
+We record every significant decision as an ADR. Format is a light [MADR](https://adr.github.io/madr/) variant, see [template.md](template.md).
+
+## Rules
+
+- One decision per file: `NNNN-short-title.md`, numbered in order, never renumbered.
+- Status is one of `Proposed`, `Accepted`, `Rejected`, `Deprecated`, `Superseded by NNNN`.
+- Accepted ADRs are not rewritten. To change a decision, write a new ADR and mark the old one `Superseded by NNNN`.
+- Code that implements a decision may link to it (`// see ADR-0003`).
+
+## Index
+
+| #    | Title                                                         | Status   |
+|------|---------------------------------------------------------------|----------|
+| 0001 | [Record architecture decisions](0001-record-architecture-decisions.md) | Accepted |
+| 0002 | [Blazor WebAssembly UI with a TypeScript audio engine](0002-blazor-wasm-with-typescript-audio-engine.md) | Accepted |
+| 0003 | [Audio engine boundary and processing chain](0003-audio-engine-boundary.md) | Accepted |
+| 0004 | [Local-first storage, sync later](0004-local-first-storage.md) | Accepted |
+| 0005 | [Custom design system for the UI](0005-ui-design-system.md) | Accepted |
+| 0006 | [Audio material and licensing](0006-audio-material-and-licensing.md) | Accepted |
+| 0007 | [Exercise model and scoring](0007-exercise-model-and-scoring.md) | Accepted |
+| 0008 | [Listening safety and loudness matching](0008-listening-safety-and-loudness-matching.md) | Accepted |
+| 0009 | [Two equal modes: Explore and Train](0009-explore-and-train-modes.md) | Accepted |
+| 0010 | [Visualizations and interactive controls](0010-visualizations-and-interactive-controls.md) | Accepted |
