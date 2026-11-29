@@ -62,9 +62,31 @@ public class PlaygroundTests : BunitContext
         Assert.Empty(_engine.Calls);
     }
 
+    [Fact]
+    public async Task Leaving_the_page_while_Play_is_in_flight_still_stops_playback()
+    {
+        var cut = Render<Playground>();
+        cut.Find("#audio-start").Click();
+        _engine.Calls.Clear();
+        _engine.PlayGate = new TaskCompletionSource();
+
+        var click = cut.Find("#audio-play").ClickAsync(new());
+        var disposing = DisposeComponentsAsync();
+        Assert.False(disposing.IsCompleted);
+
+        _engine.PlayGate.SetResult();
+        await click;
+        await disposing;
+
+        Assert.Equal(["play", "stop"], _engine.Calls);
+    }
+
     private sealed class FakeAudioEngine : IAudioEngine
     {
         public List<string> Calls { get; } = [];
+
+        /// <summary>When set, PlayAsync waits for it, simulating a slow interop call.</summary>
+        public TaskCompletionSource? PlayGate { get; set; }
 
         public ValueTask StartAsync() => Record("start");
 
@@ -74,7 +96,15 @@ public class PlaygroundTests : BunitContext
 
         public ValueTask SetMonitorAsync(MonitorPath path) => Record($"monitor:{path}");
 
-        public ValueTask PlayAsync() => Record("play");
+        public async ValueTask PlayAsync()
+        {
+            if (PlayGate is not null)
+            {
+                await PlayGate.Task;
+            }
+
+            await Record("play");
+        }
 
         public ValueTask StopAsync() => Record("stop");
 

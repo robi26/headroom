@@ -1,11 +1,10 @@
 // Minimal stand-in for the Web Audio API so engine behaviour can be tested in Node.
 // It records automation events and start/stop times; it does not produce sound.
 
-export interface ParamEvent {
-  kind: 'set' | 'target';
-  value: number;
-  time: number;
-}
+export type ParamEvent =
+  | { kind: 'set'; value: number; time: number }
+  | { kind: 'target'; value: number; time: number; timeConstant: number }
+  | { kind: 'cancel'; time: number };
 
 export class FakeParam {
   readonly events: ParamEvent[] = [];
@@ -17,18 +16,15 @@ export class FakeParam {
     return this;
   }
 
-  setTargetAtTime(value: number, time: number, _timeConstant: number): this {
-    this.events.push({ kind: 'target', value, time });
+  setTargetAtTime(value: number, time: number, timeConstant: number): this {
+    this.events.push({ kind: 'target', value, time, timeConstant });
     return this;
   }
 
-  cancelScheduledValues(_time: number): this {
+  /** Recorded rather than applied, so tests can assert it is not used where it would cause a jump. */
+  cancelScheduledValues(time: number): this {
+    this.events.push({ kind: 'cancel', time });
     return this;
-  }
-
-  /** The value the parameter is heading to after all scheduled events. */
-  get finalValue(): number {
-    return this.events.at(-1)?.value ?? this.value;
   }
 }
 

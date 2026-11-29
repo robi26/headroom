@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AudioEngine, RELEASE_SECONDS } from './engine';
+import { AudioEngine, RELEASE_SECONDS, TIME_CONSTANT } from './engine';
 import { dbToGain } from './decibels';
-import { FakeAudioContext } from './testing/fakeAudioContext';
+import { FakeAudioContext, type ParamEvent } from './testing/fakeAudioContext';
+
+// Expected voice-gain automation. A fade is always setTargetAtTime with the engine's time
+// constant; an immediate jump (setValueAtTime to a non-zero level) or a cancellation would
+// make these sequences differ, so the tests assert the complete list.
+const silentAt = (time: number): ParamEvent => ({ kind: 'set', value: 0, time });
+const fadeTo = (value: number, time: number): ParamEvent => ({ kind: 'target', value, time, timeConstant: TIME_CONSTANT });
 
 describe('AudioEngine playback lifecycle', () => {
   let ctx: FakeAudioContext;
@@ -17,10 +23,10 @@ describe('AudioEngine playback lifecycle', () => {
     ctx.currentTime = 1;
     engine.play();
 
-    const [voice] = ctx.running;
-    expect(voice?.startedAt).toBe(1);
-    expect(voice?.voiceGain.gain.events[0]).toEqual({ kind: 'set', value: 0, time: 1 });
-    expect(voice?.voiceGain.gain.finalValue).toBe(1);
+    const voice = ctx.sources[0]!;
+    expect(voice.startedAt).toBe(1);
+    expect(voice.voiceGain.gain.value).toBe(0);
+    expect(voice.voiceGain.gain.events).toEqual([silentAt(1), fadeTo(1, 1)]);
   });
 
   it('fades out on stop and only stops the source once it is silent', () => {
@@ -30,7 +36,7 @@ describe('AudioEngine playback lifecycle', () => {
     ctx.currentTime = 2;
     engine.stop();
 
-    expect(voice.voiceGain.gain.finalValue).toBe(0);
+    expect(voice.voiceGain.gain.events).toEqual([silentAt(0), fadeTo(1, 0), fadeTo(0, 2)]);
     expect(voice.stoppedAt).toBe(2 + RELEASE_SECONDS);
     expect(engine.isPlaying).toBe(false);
   });
@@ -45,11 +51,10 @@ describe('AudioEngine playback lifecycle', () => {
     engine.play();
 
     const second = ctx.sources[1]!;
-    expect(second).not.toBe(first);
     expect(first.voiceGain).not.toBe(second.voiceGain);
-    expect(first.voiceGain.gain.finalValue).toBe(0);
+    expect(first.voiceGain.gain.events).toEqual([silentAt(0), fadeTo(1, 0), fadeTo(0, 1)]);
     expect(first.stoppedAt).toBe(1 + RELEASE_SECONDS);
-    expect(second.voiceGain.gain.finalValue).toBe(1);
+    expect(second.voiceGain.gain.events).toEqual([silentAt(1.01), fadeTo(1, 1.01)]);
     expect(ctx.running).toEqual([second]);
   });
 
@@ -61,11 +66,10 @@ describe('AudioEngine playback lifecycle', () => {
     engine.setSource({ kind: 'sine', frequencyHz: 1000 });
 
     const sine = ctx.sources[1]!;
-    expect(pink.voiceGain.gain.finalValue).toBe(0);
+    expect(pink.voiceGain.gain.events).toEqual([silentAt(0), fadeTo(1, 0), fadeTo(0, 3)]);
     expect(pink.stoppedAt).toBe(3 + RELEASE_SECONDS);
     expect(sine.startedAt).toBe(3);
-    expect(sine.voiceGain.gain.events[0]).toEqual({ kind: 'set', value: 0, time: 3 });
-    expect(sine.voiceGain.gain.finalValue).toBeCloseTo(dbToGain(-15), 10);
+    expect(sine.voiceGain.gain.events).toEqual([silentAt(3), fadeTo(dbToGain(-15), 3)]);
   });
 
   it('does not start anything when the source changes while stopped', () => {
@@ -73,9 +77,27 @@ describe('AudioEngine playback lifecycle', () => {
     expect(ctx.sources).toHaveLength(0);
   });
 
-  it('ends silent when stopped in the same tick it started', () => {
+  it('stays silent when stopped in the same tick it started', () => {
+    // Regression: cancelScheduledValues here would drop the initial setValueAtTime(0)
+    // and let the gain jump to its default of 1 before fading.
     engine.play();
     engine.stop();
-    expect(ctx.sources[0]!.voiceGain.gain.finalValue).toBe(0);
+
+    const events = ctx.sources[0]!.voiceGain.gain.events;
+    expect(events).toEqual([silentAt(0), fadeTo(1, 0), fadeTo(0, 0)]);
+    expect(events.some((e) => e.kind === 'cancel')).toBe(false);
+  });
+
+  it('never cancels voice automation', () => {
+    engine.play();
+    ctx.currentTime = 0.5;
+    engine.setSource({ kind: 'sine', frequencyHz: 1000 });
+    ctx.currentTime = 0.51;
+    engine.stop();
+    engine.play();
+
+    for (const source of ctx.sources) {
+      expect(source.voiceGain.gain.events.filter((e) => e.kind === 'cancel')).toEqual([]);
+    }
   });
 });

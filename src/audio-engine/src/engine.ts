@@ -5,7 +5,7 @@ import type { MonitorPath, ProcessorSpec, SourceSpec } from './types';
 /** A/B crossfade and play/stop/source-change fade length (ADR-0003, ADR-0008). */
 export const FADE_SECONDS = 0.02;
 /** setTargetAtTime reaches ~95 % after three time constants. */
-const TIME_CONSTANT = FADE_SECONDS / 3;
+export const TIME_CONSTANT = FADE_SECONDS / 3;
 /** A fading voice is stopped after this long: nine time constants, about -78 dB. */
 export const RELEASE_SECONDS = FADE_SECONDS * 3;
 /** Output level before calibration exists (ADR-0008). */
