@@ -1,4 +1,5 @@
 @page "/playground"
+@implements IAsyncDisposable
 @inject IAudioEngine Engine
 
 <PageTitle>Component playground · Headroom</PageTitle>
@@ -89,6 +90,11 @@
     private SourceChoice _source = SourceChoice.PinkNoise;
     private MonitorPath _monitor = MonitorPath.A;
     private string _status = "Audio is off. Browsers only allow sound after a click.";
+    private Task _pending = Task.CompletedTask;
+    private bool _disposed;
+
+    private const ConfigureAwaitOptions ContinueHereSuppressingErrors =
+        ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing;
 
     private Task StartAsync() => RunAsync(async () =>
     {
@@ -131,8 +137,24 @@
         }
     });
 
-    private async Task RunAsync(Func<Task> action)
+    /// <summary>
+    /// Runs engine commands one after another, so they reach the engine in click order and
+    /// <see cref="DisposeAsync"/> can wait for the last one.
+    /// </summary>
+    private Task RunAsync(Func<Task> action)
     {
+        if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        _pending = RunAfterAsync(_pending, action);
+        return _pending;
+    }
+
+    private async Task RunAfterAsync(Task previous, Func<Task> action)
+    {
+        await previous.ConfigureAwait(ContinueHereSuppressingErrors);
         try
         {
             await action();
@@ -140,6 +162,36 @@
         catch (JSException ex)
         {
             _status = $"Audio engine error: {ex.Message}";
+        }
+    }
+
+    /// <summary>
+    /// The engine is shared and outlives this page, so stop playback when the page goes away
+    /// (otherwise audio keeps running with no Stop button). The engine itself stays alive.
+    /// A command still in flight (e.g. Play) is awaited first, so it cannot start audio after the Stop.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        await _pending.ConfigureAwait(ContinueHereSuppressingErrors);
+
+        if (!_playing)
+        {
+            return;
+        }
+
+        _playing = false;
+        try
+        {
+            await Engine.StopAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser tab is closing; the audio stops with it.
+        }
+        catch (JSException)
+        {
+            // Nothing useful to show on a page that is being removed.
         }
     }
 
