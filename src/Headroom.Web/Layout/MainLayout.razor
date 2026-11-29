@@ -1,0 +1,25 @@
+@inherits LayoutComponentBase
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="topbar">
+    <a class="brand" href="" aria-label="Headroom home">
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+            <line x1="2" y1="4" x2="24" y2="4" stroke="var(--b)" stroke-width="1.5" stroke-dasharray="2 2" />
+            <rect x="3" y="14" width="4" height="10" rx="1" fill="var(--a)" />
+            <rect x="11" y="9" width="4" height="15" rx="1" fill="var(--text)" />
+            <rect x="19" y="12" width="4" height="12" rx="1" fill="var(--a)" />
+        </svg>
+        <span class="brand-name">Headroom</span>
+    </a>
+    <nav aria-label="Main" class="nav">
+        <NavLink href="" Match="NavLinkMatch.All">Home</NavLink>
+        <NavLink href="explore">Explore</NavLink>
+        <NavLink href="train">Train</NavLink>
+        <NavLink href="progress">Progress</NavLink>
+    </nav>
+</header>
+
+<main id="main" class="page" tabindex="-1">
+    @Body
+</main>

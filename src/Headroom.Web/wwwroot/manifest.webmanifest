@@ -1,0 +1,23 @@
+{
+  "name": "Headroom",
+  "short_name": "Headroom",
+  "description": "Learn and train audio technician skills.",
+  "id": "./",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#101318",
+  "theme_color": "#0C0F13",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    },
+    {
+      "src": "icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    }
+  ]
+}

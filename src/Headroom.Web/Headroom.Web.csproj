@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <ServiceWorkerAssetsManifest>service-worker-assets.js</ServiceWorkerAssetsManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.15" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Headroom.Core\Headroom.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
+  </ItemGroup>
+
+  <!--
+    Audio engine (ADR-0002): the TypeScript package in ../audio-engine is built with Vite into
+    wwwroot/js/audio-engine.js before every build, so `dotnet build` / `dotnet watch` stay the
+    single entry point. Requires Node.js. For C#-only work: -p:SkipAudioEngineBuild=true
+  -->
+  <PropertyGroup>
+    <AudioEngineDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', 'audio-engine'))</AudioEngineDir>
+    <AudioEngineOutput>wwwroot\js\audio-engine.js</AudioEngineOutput>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AudioEngineInput Include="$(AudioEngineDir)src\**\*.ts" Exclude="$(AudioEngineDir)src\**\*.test.ts" />
+    <AudioEngineInput Include="$(AudioEngineDir)package.json;$(AudioEngineDir)package-lock.json;$(AudioEngineDir)vite.config.ts;$(AudioEngineDir)tsconfig.json" />
+  </ItemGroup>
+
+  <Target Name="InstallAudioEngineDependencies"
+          BeforeTargets="BuildAudioEngine"
+          Condition="'$(SkipAudioEngineBuild)' != 'true' And !Exists('$(AudioEngineDir)node_modules')">
+    <Exec Command="npm --version" ContinueOnError="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="_NpmExitCode" />
+    </Exec>
+    <Error Condition="'$(_NpmExitCode)' != '0'"
+           Text="Node.js and npm are needed to build the audio engine (ADR-0002). Install Node.js 24 LTS, or build with -p:SkipAudioEngineBuild=true for C#-only work." />
+    <Exec Command="npm ci" WorkingDirectory="$(AudioEngineDir)" />
+  </Target>
+
+  <Target Name="BuildAudioEngine"
+          BeforeTargets="BeforeBuild"
+          Condition="'$(SkipAudioEngineBuild)' != 'true'"
+          Inputs="@(AudioEngineInput)"
+          Outputs="$(AudioEngineOutput)">
+    <Exec Command="npm run build" WorkingDirectory="$(AudioEngineDir)" />
+  </Target>
+
+  <!-- The bundle may not exist when the project is evaluated; add it so static web assets pick it up. -->
+  <Target Name="IncludeAudioEngineOutput" AfterTargets="BuildAudioEngine" BeforeTargets="BeforeBuild">
+    <ItemGroup>
+      <Content Remove="$(AudioEngineOutput);$(AudioEngineOutput).map" />
+      <Content Include="$(AudioEngineOutput);$(AudioEngineOutput).map" Condition="Exists('$(AudioEngineOutput)')" />
+    </ItemGroup>
+  </Target>
+
+</Project>

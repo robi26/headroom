@@ -1,0 +1,106 @@
+/*
+  Headroom design tokens (ADR-0005). Values come from docs/design (the main-screen mockups).
+  Dark is the default (studio convention); light is opt-in via data-theme="light".
+  Colour pair used everywhere: --a = reference / original, --b = processed.
+*/
+:root {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --ground: #101318;
+  --ground-deep: #0C0F13;
+  --panel: #161A21;
+  --panel-2: #1E232C;
+  --plot: #0D1015;
+  --line: #242A34;
+  --line-strong: #2F3643;
+
+  /* Text */
+  --text: #E6E9EF;
+  --muted: #A3ACBA;
+  --label: #8C96A8;
+
+  /* Signal paths */
+  --a: #6CA6E8;
+  --on-a: #0D1520;
+  --b: #F2A53A;
+  --b-hover: #FFB650;
+  --on-b: #17120A;
+
+  /* Feedback (never colour alone: always paired with an icon or text) */
+  --good: #3FC1A5;
+  --good-bg: #173229;
+  --near: #F2C46A;
+  --near-bg: #2E2614;
+  --bad: #F06A5B;
+
+  --focus: #6CA6E8;
+
+  /* Type */
+  --font-display: Sora, Inter, system-ui, sans-serif;
+  --font-text: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, monospace;
+
+  --text-xs: 0.6875rem;  /* 11px labels */
+  --text-s: 0.8125rem;   /* 13px */
+  --text-m: 0.9375rem;   /* 15px body */
+  --text-l: 1.125rem;    /* 18px card titles */
+  --text-xl: 1.5rem;     /* 24px */
+  --text-2xl: 2.125rem;  /* 34px page titles */
+
+  /* Space, radius, motion */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --radius-s: 8px;
+  --radius-m: 12px;
+  --radius-l: 16px;
+  --radius-pill: 999px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-medium: 220ms;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --ground: #F4F5F7;
+  --ground-deep: #E9ECF0;
+  --panel: #FFFFFF;
+  --panel-2: #EEF0F3;
+  --plot: #F8F9FB;
+  --line: #D9DDE3;
+  --line-strong: #C3C9D2;
+
+  --text: #151920;
+  --muted: #4D5666;
+  --label: #5A6475;
+
+  --a: #2F6FB8;
+  --on-a: #FFFFFF;
+  --b: #A35F00;
+  --b-hover: #8A5000;
+  --on-b: #FFFFFF;
+
+  --good: #11806A;
+  --good-bg: #E1F3EE;
+  --near: #8A6400;
+  --near-bg: #FBF1DA;
+  --bad: #C23B2C;
+
+  --focus: #2F6FB8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-medium: 0ms;
+  }
+}
