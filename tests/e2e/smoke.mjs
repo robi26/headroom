@@ -207,8 +207,11 @@ try {
   // 5. Tone generator
   await go('/explore/tone');
   await waitFor('tone page', () => exec("return !!document.getElementById('tone-play')"));
-  await sleep(500);
-  const inkBefore = await canvasInk();
+  // Baseline once the (still silent) plot exists, so the comparison below means something.
+  const inkBefore = await waitFor('tone plot', async () => {
+    const ink = await canvasInk();
+    return ink > 0 ? ink : null;
+  });
   await click('#tone-play');
   await click('#tone-octave-up');
   await sleep(1000);
