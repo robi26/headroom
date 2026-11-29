@@ -2,22 +2,37 @@ import { fillPinkNoise } from './pinkNoise';
 import { dbToGain } from './decibels';
 import type { MonitorPath, ProcessorSpec, SourceSpec } from './types';
 
-/** A/B crossfade and play/stop fade length (ADR-0003, ADR-0008). */
-const FADE_SECONDS = 0.02;
+/** A/B crossfade and play/stop/source-change fade length (ADR-0003, ADR-0008). */
+export const FADE_SECONDS = 0.02;
 /** setTargetAtTime reaches ~95 % after three time constants. */
 const TIME_CONSTANT = FADE_SECONDS / 3;
+/** A fading voice is stopped after this long: nine time constants, about -78 dB. */
+export const RELEASE_SECONDS = FADE_SECONDS * 3;
 /** Output level before calibration exists (ADR-0008). */
 const DEFAULT_OUTPUT_DB = -6;
+/** A full-scale sine is loud: keep it near the pink noise reference level (-18 dBFS RMS). */
+const SINE_LEVEL_DB = -18 + 3;
 const PINK_NOISE_SECONDS = 10;
+
+/** One playing source with its own gain, so it can fade in and out independently. */
+interface Voice {
+  node: AudioScheduledSourceNode;
+  gain: GainNode;
+}
+
+export type ContextFactory = () => AudioContext;
 
 /**
  * Signal flow (ADR-0003):
  *
- *   source -> input -+-> gainA ---------------------+-> master -> safety limiter -> destination
- *                    +-> chain (biquads) -> gainB --+
+ *   voice (source -> gain) -> input -+-> gainA ---------------------+-> master -> safety limiter -> destination
+ *                                    +-> chain (biquads) -> gainB --+
  *
  * Both paths always run; A/B switching only crossfades gainA and gainB, so the
- * playback position is identical and there are no clicks.
+ * playback position is identical and there are no clicks. Play, stop and source
+ * changes fade the voice's own gain; an outgoing voice keeps fading out on its own
+ * while a new one fades in, so quick stop/play or source switches never cut or overlap
+ * at full level.
  */
 export class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -27,27 +42,29 @@ export class AudioEngine {
   private master!: GainNode;
   private chain: BiquadFilterNode[] = [];
   private chainSpecs: ProcessorSpec[] = [];
-  private source: AudioScheduledSourceNode | null = null;
+  private voice: Voice | null = null;
   private pinkBuffer: AudioBuffer | null = null;
   private sourceSpec: SourceSpec = { kind: 'pink', frequencyHz: 1000 };
   private monitor: MonitorPath = 'a';
-  private outputDb = DEFAULT_OUTPUT_DB;
+
+  constructor(private readonly createContext: ContextFactory = () => new AudioContext({ latencyHint: 'interactive' })) {}
 
   /** Creates or resumes the AudioContext. Must be called from a user gesture (autoplay policy). */
   async start(): Promise<void> {
-    if (!this.ctx) this.build(new AudioContext({ latencyHint: 'interactive' }));
+    if (!this.ctx) this.build(this.createContext());
     await this.ctx!.resume();
   }
 
   get isPlaying(): boolean {
-    return this.source !== null;
+    return this.voice !== null;
   }
 
+  /** Changes what plays. While playing, the old source fades out as the new one fades in. */
   setSource(spec: SourceSpec): void {
     this.sourceSpec = { ...spec };
-    if (this.source) {
-      this.stopSource(this.ctx!.currentTime);
-      this.startSource();
+    if (this.voice) {
+      this.release(this.voice);
+      this.voice = this.attack();
     }
   }
 
@@ -74,20 +91,15 @@ export class AudioEngine {
   }
 
   play(): void {
-    const ctx = this.requireContext();
-    if (this.source) return;
-    this.startSource();
-    const t = ctx.currentTime;
-    this.master.gain.cancelScheduledValues(t);
-    this.master.gain.setValueAtTime(0, t);
-    this.master.gain.setTargetAtTime(dbToGain(this.outputDb), t, TIME_CONSTANT);
+    this.requireContext();
+    if (this.voice) return;
+    this.voice = this.attack();
   }
 
   stop(): void {
-    if (!this.ctx || !this.source) return;
-    const t = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(0, t, TIME_CONSTANT);
-    this.stopSource(t + FADE_SECONDS * 3);
+    if (!this.ctx || !this.voice) return;
+    this.release(this.voice);
+    this.voice = null;
   }
 
   async dispose(): Promise<void> {
@@ -104,7 +116,7 @@ export class AudioEngine {
     this.master = ctx.createGain();
     this.gainA.gain.value = this.monitor === 'a' ? 1 : 0;
     this.gainB.gain.value = this.monitor === 'b' ? 1 : 0;
-    this.master.gain.value = 0;
+    this.master.gain.value = dbToGain(DEFAULT_OUTPUT_DB);
 
     this.input.connect(this.gainA);
     this.rebuildChain(this.chainSpecs);
@@ -142,34 +154,46 @@ export class AudioEngine {
     set(node.Q, spec.q);
   }
 
-  private startSource(): void {
+  /** Starts a new voice for the current source and fades it in. */
+  private attack(): Voice {
     const ctx = this.requireContext();
+    const t = ctx.currentTime;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.gain.setValueAtTime(0, t);
+
     let node: AudioScheduledSourceNode;
+    let level: number;
     if (this.sourceSpec.kind === 'sine') {
       const osc = ctx.createOscillator();
       osc.frequency.value = this.sourceSpec.frequencyHz;
-      // A full-scale sine is loud: keep it at the pink noise reference level (-18 dBFS RMS).
-      const trim = ctx.createGain();
-      trim.gain.value = dbToGain(-18 + 3);
-      osc.connect(trim).connect(this.input);
       node = osc;
+      level = dbToGain(SINE_LEVEL_DB);
     } else {
       const src = ctx.createBufferSource();
       src.buffer = this.pinkNoiseBuffer(ctx);
       src.loop = true;
-      src.connect(this.input);
       node = src;
+      level = 1;
     }
-    node.start();
-    this.source = node;
+
+    node.connect(gain).connect(this.input);
+    node.start(t);
+    gain.gain.setTargetAtTime(level, t, TIME_CONSTANT);
+    return { node, gain };
   }
 
-  private stopSource(when: number): void {
-    const node = this.source;
-    if (!node) return;
-    this.source = null;
-    node.stop(when);
-    node.onended = () => node.disconnect();
+  /** Fades a voice out and stops it once it is inaudible. It no longer belongs to the engine. */
+  private release(voice: Voice): void {
+    const t = this.requireContext().currentTime;
+    // No cancelScheduledValues: the new target event takes over from the current value,
+    // even when the voice is released in the same tick it started (its fade-in is kept as history).
+    voice.gain.gain.setTargetAtTime(0, t, TIME_CONSTANT);
+    voice.node.onended = () => {
+      voice.node.disconnect();
+      voice.gain.disconnect();
+    };
+    voice.node.stop(t + RELEASE_SECONDS);
   }
 
   private pinkNoiseBuffer(ctx: AudioContext): AudioBuffer {

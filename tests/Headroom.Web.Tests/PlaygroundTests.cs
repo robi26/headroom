@@ -37,6 +37,31 @@ public class PlaygroundTests : BunitContext
         Assert.Contains("path B", cut.Find("[role=status]").TextContent);
     }
 
+    [Fact]
+    public async Task Leaving_the_page_while_playing_stops_playback()
+    {
+        var cut = Render<Playground>();
+        cut.Find("#audio-start").Click();
+        cut.Find("#audio-play").Click();
+        _engine.Calls.Clear();
+
+        await DisposeComponentsAsync();
+
+        Assert.Equal(["stop"], _engine.Calls);
+    }
+
+    [Fact]
+    public async Task Leaving_the_page_while_stopped_sends_nothing()
+    {
+        var cut = Render<Playground>();
+        cut.Find("#audio-start").Click();
+        _engine.Calls.Clear();
+
+        await DisposeComponentsAsync();
+
+        Assert.Empty(_engine.Calls);
+    }
+
     private sealed class FakeAudioEngine : IAudioEngine
     {
         public List<string> Calls { get; } = [];

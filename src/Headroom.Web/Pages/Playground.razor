@@ -1,4 +1,5 @@
 @page "/playground"
+@implements IAsyncDisposable
 @inject IAudioEngine Engine
 
 <PageTitle>Component playground · Headroom</PageTitle>
@@ -140,6 +141,32 @@
         catch (JSException ex)
         {
             _status = $"Audio engine error: {ex.Message}";
+        }
+    }
+
+    /// <summary>
+    /// The engine is shared and outlives this page, so stop playback when the page goes away
+    /// (otherwise audio keeps running with no Stop button). The engine itself stays alive.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (!_playing)
+        {
+            return;
+        }
+
+        _playing = false;
+        try
+        {
+            await Engine.StopAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser tab is closing; the audio stops with it.
+        }
+        catch (JSException)
+        {
+            // Nothing useful to show on a page that is being removed.
         }
     }
 
