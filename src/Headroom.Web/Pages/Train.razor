@@ -55,7 +55,8 @@
                     </button>
                 }
             </div>
-            <button type="button" id="@($"start-{slug}")" class="btn primary" @onclick="() => StartAsync(selected)">Start level @selected.Number</button>
+            <button type="button" id="@($"start-{slug}")" class="btn primary" disabled="@(!Listening.IsConfigured)"
+                    title="@(Listening.IsConfigured ? null : "Set your listening level first")" @onclick="() => StartAsync(selected)">Start level @selected.Number</button>
         </section>
     }
 </div>

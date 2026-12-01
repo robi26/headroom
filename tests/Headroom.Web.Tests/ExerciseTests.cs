@@ -253,4 +253,61 @@ public class ExerciseTests : WebTestContext
         Assert.Null(Training.Active);
         Assert.EndsWith("/train", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Next_waits_until_the_answer_is_saved()
+    {
+        var session = await GivenSessionAsync(ExerciseKind.EqBandId, 2);
+        var cut = RenderExercise();
+        var first = session.Current;
+        Progress.SaveGate = new TaskCompletionSource();
+
+        PickRightAnswer(cut, session);
+        cut.Find("#check").Click();
+        Assert.True(cut.Find("#next").HasAttribute("disabled"));
+        await cut.InvokeAsync(() => cut.FindComponent<KeyboardShortcuts>().Instance.OnShortcut("Enter"));
+        Assert.Equal(0, session.CurrentIndex);
+
+        Progress.SaveGate.SetResult();
+        cut.WaitForState(() => !cut.Find("#next").HasAttribute("disabled"));
+        Assert.Equal(first.FrequencyHz, Engine.Plot.Options.Markers![0].FrequencyHz);
+        Assert.Equal(first.FrequencyHz, Assert.Single(Progress.Results).FrequencyHz);
+        cut.Find("#next").Click();
+        Assert.Contains("Question 2 of 10", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Without_a_listening_setup_no_session_starts()
+    {
+        var cut = RenderExercise();
+
+        Assert.Contains("Set your listening level first", cut.Markup, StringComparison.Ordinal);
+        Assert.Null(Training.Active);
+        Assert.Empty(Progress.Sessions);
+    }
+
+    [Fact]
+    public async Task A_device_change_before_the_first_answer_draws_new_questions()
+    {
+        var old = await GivenSessionAsync(ExerciseKind.EqBandId, 2);
+        await Services.GetRequiredService<Headroom.Web.Listening.ListeningSetupService>().SaveAsync(PlaybackDevice.PhoneSpeakers, -9);
+
+        var cut = RenderExercise();
+
+        Assert.NotSame(old, Training.Active);
+        Assert.Equal((2, PlaybackDevice.PhoneSpeakers), (Training.Active!.Level.Number, Training.ActiveRecord!.Device));
+        Assert.Equal("250", cut.FindAll(".key")[0].TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task A_device_change_mid_session_keeps_the_session()
+    {
+        var session = await GivenSessionAsync(ExerciseKind.EqBandId, 2);
+        await Training.AnswerAsync(new Answer(session.Current.BandIndex));
+        await Services.GetRequiredService<Headroom.Web.Listening.ListeningSetupService>().SaveAsync(PlaybackDevice.PhoneSpeakers, -9);
+
+        RenderExercise();
+
+        Assert.Same(session, Training.Active);
+    }
 }

@@ -178,3 +178,4 @@
 .answers tr.near td:last-child { color: var(--near); }
 .answers tr.bad td:last-child { color: var(--bad); }
 .answers .num { text-align: right; padding-right: 0; }
+.titles { display: flex; flex-direction: column; gap: var(--space-2); }

@@ -11,7 +11,8 @@ namespace Headroom.Core.Audio;
 /// </summary>
 public static class LoudnessMatch
 {
-    private const double SampleRate = 48000;
+    /// <summary>The audio engine runs its graph at this rate (GRAPH_SAMPLE_RATE in engine.ts), so the bell computed here is the one heard.</summary>
+    public const double SampleRate = 48000;
     private const int Points = 480;
     private const double LowHz = 20;
     private const double HighHz = 20000;

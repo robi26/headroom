@@ -19,6 +19,11 @@ export const LEVEL_MATCH_DB_LIMIT = 24;
 export const SINE_LEVEL_DB = -18 + 3;
 /** Glide for tone frequency changes: fast enough to follow a slider, slow enough not to click. */
 export const FREQUENCY_TIME_CONSTANT = 0.015;
+/**
+ * The graph runs at this rate whatever the device uses (the browser resamples at the output), so
+ * filter responses match what .NET computes, e.g. loudness matching in LoudnessMatch.cs.
+ */
+export const GRAPH_SAMPLE_RATE = 48000;
 const PINK_NOISE_SECONDS = 10;
 const ANALYSER_FFT_SIZE = 8192;
 const METER_FFT_SIZE = 2048;
@@ -91,7 +96,7 @@ export class AudioEngine {
   private readonly loadArrayBuffer: ArrayBufferLoader;
 
   constructor(dependencies: EngineDependencies = {}) {
-    this.createContext = dependencies.createContext ?? (() => new AudioContext({ latencyHint: 'interactive' }));
+    this.createContext = dependencies.createContext ?? createAudioContext;
     this.loadArrayBuffer = dependencies.loadArrayBuffer ?? fetchArrayBuffer;
   }
 
@@ -424,6 +429,16 @@ export class AudioEngine {
   private requireContext(): AudioContext {
     if (!this.ctx) throw new Error('Audio is not started. Call start() from a user gesture first.');
     return this.ctx;
+  }
+}
+
+/** At {@link GRAPH_SAMPLE_RATE}; a browser that refuses a fixed rate gets the device rate instead. */
+function createAudioContext(): AudioContext {
+  try {
+    return new AudioContext({ latencyHint: 'interactive', sampleRate: GRAPH_SAMPLE_RATE });
+  } catch (error) {
+    console.warn(`Headroom: no AudioContext at ${GRAPH_SAMPLE_RATE} Hz, using the device rate.`, error);
+    return new AudioContext({ latencyHint: 'interactive' });
   }
 }
 

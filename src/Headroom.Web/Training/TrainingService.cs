@@ -44,18 +44,23 @@ public sealed class TrainingService(IProgressStore store, ListeningSetupService 
         return session;
     }
 
-    /// <summary>Scores the current question and stores the answer.</summary>
-    public async Task<QuestionScore> AnswerAsync(Answer answer)
+    /// <summary>
+    /// Scores the current question at once and starts storing the answer. The score is ready before
+    /// the save, so the result can show while <c>Saved</c> runs. Everything the save writes is
+    /// captured here, so ending or restarting the session meanwhile can't change what is stored.
+    /// </summary>
+    public (QuestionScore Score, Task Saved) Answer(Answer answer)
     {
         var (session, record) = RequireActive();
+        var index = session.CurrentIndex;
         if (session.IsCurrentAnswered)
         {
-            return session.ScoreAt(session.CurrentIndex)!;
+            return (session.ScoreAt(index)!, Task.CompletedTask);
         }
 
         var score = session.Answer(answer);
         var now = time.GetUtcNow();
-        ActiveRecord = record with
+        var updated = record with
         {
             Answered = session.AnsweredCount,
             Points = session.Points,
@@ -63,11 +68,21 @@ public sealed class TrainingService(IProgressStore store, ListeningSetupService 
             UpdatedAt = now,
             CompletedAt = session.AnsweredCount == session.Questions.Count ? now : null,
         };
-        await SaveAsync(async () =>
+        var result = ResultRecord.From(record.Id, session, index, now);
+        ActiveRecord = updated;
+        var saved = SaveAsync(async () =>
         {
-            await store.AddResultAsync(ResultRecord.From(record.Id, session, session.CurrentIndex, now));
-            await store.SaveSessionAsync(ActiveRecord);
+            await store.AddResultAsync(result);
+            await store.SaveSessionAsync(updated);
         });
+        return (score, saved);
+    }
+
+    /// <summary>Scores the current question and waits until the answer is stored.</summary>
+    public async Task<QuestionScore> AnswerAsync(Answer answer)
+    {
+        var (score, saved) = Answer(answer);
+        await saved;
         return score;
     }
 

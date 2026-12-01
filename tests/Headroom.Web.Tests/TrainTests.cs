@@ -66,4 +66,13 @@ public class TrainTests : WebTestContext
         Assert.Contains("100 %", row.TextContent, StringComparison.Ordinal);
         Assert.Contains("Start level 3", cut.Find("#start-eq-band").TextContent, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Exercises_start_only_after_the_listening_setup()
+    {
+        var cut = Render<Train>();
+
+        Assert.True(cut.Find("#start-eq-band").HasAttribute("disabled"));
+        Assert.Contains("Set your listening level first", cut.Markup, StringComparison.Ordinal);
+    }
 }

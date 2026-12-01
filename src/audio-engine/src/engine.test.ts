@@ -3,11 +3,13 @@ import {
   AudioEngine,
   DEFAULT_OUTPUT_DB,
   FREQUENCY_TIME_CONSTANT,
+  GRAPH_SAMPLE_RATE,
   LIMITER_PROCESSOR_NAME,
   RELEASE_SECONDS,
   TIME_CONSTANT,
 } from './engine';
 import { LIMITER_PROCESSOR } from './limiterDsp';
+import loudnessMatchCs from '../../Headroom.Core/Audio/LoudnessMatch.cs?raw';
 import { dbToGain } from './decibels';
 import { FakeAudioBuffer, FakeAudioContext, FakeBufferSource, type ParamEvent } from './testing/fakeAudioContext';
 
@@ -303,5 +305,12 @@ describe('AudioEngine graph and controls', () => {
     await expect(engine.prepare()).rejects.toThrow('no audio device');
     await engine.prepare();
     expect(engine.getAnalysers()).not.toBeNull();
+  });
+});
+
+describe('graph sample rate', () => {
+  it('is the rate .NET computes loudness matching at', () => {
+    const match = loudnessMatchCs.match(/public const double SampleRate = (\d+);/);
+    expect(Number(match?.[1])).toBe(GRAPH_SAMPLE_RATE);
   });
 });

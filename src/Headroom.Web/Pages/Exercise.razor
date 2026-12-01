@@ -13,7 +13,16 @@
     <h1>There is no such exercise</h1>
     <p class="muted"><a href="train">See all exercises</a></p>
 }
-else if (_session is not null)
+else if (_session is null)
+{
+    @* Questions depend on the playback device (ADR-0008), so a session starts only after the setup. *@
+    <div class="titles">
+        <span class="label path-a">Train · @ExerciseCatalog.Name(_kind)</span>
+        <h1>First, your listening setup</h1>
+    </div>
+    <ListeningNotice />
+}
+else
 {
     var level = _session.Level;
     var isEq = _kind == ExerciseKind.EqBandId;
@@ -232,7 +241,7 @@ else if (_session is not null)
                 <div class="toolbar"><a id="open-in-explore" class="btn" href="@ExploreHref(question)">Open in Explore</a></div>
             </section>
             <div class="next">
-                <button type="button" id="next" class="btn primary wide tall" @onclick="NextAsync">
+                <button type="button" id="next" class="btn primary wide tall" disabled="@_checking" @onclick="NextAsync">
                     @(_session.CurrentIndex + 1 < _session.Questions.Count ? "Next question" : "See your results")
                 </button>
                 <span class="muted small">or press <kbd>Enter</kbd></span>
@@ -281,9 +290,23 @@ else if (_session is not null)
             return;
         }
 
-        _session = Training.Active is { } active && active.Level.Kind == _kind
-            ? active
-            : await Training.StartAsync(ExerciseCatalog.Level(_kind, Level ?? 1));
+        await Listening.LoadAsync();
+        if (Listening.Current is not { } setup)
+        {
+            await base.OnInitializedAsync();
+            return;
+        }
+
+        var active = Training.Active is { } current && current.Level.Kind == _kind ? current : null;
+        if (active is { AnsweredCount: 0 } && Training.ActiveRecord?.Device != setup.Device)
+        {
+            // The device changed before the first answer: draw questions for the bands it can play.
+            _session = await Training.StartAsync(active.Level);
+        }
+        else
+        {
+            _session = active ?? await Training.StartAsync(ExerciseCatalog.Level(_kind, Level ?? 1));
+        }
 
         if (!_session.IsFinished)
         {
@@ -353,10 +376,14 @@ else if (_session is not null)
         _checking = true;
         try
         {
+            // Captured before the await: the result renders while the answer is being saved.
+            var question = _session.Current;
             var answer = new Answer(_band!.Value, _session.Level.WithCuts ? _direction : null);
-            _lastScore = await Training.AnswerAsync(answer);
-            _resultOptions = ResultOptions(_session.Current, answer, _lastScore);
+            var (score, saved) = Training.Answer(answer);
+            _lastScore = score;
+            _resultOptions = ResultOptions(question, answer, score);
             _focusVerdict = true;
+            await saved;
         }
         finally
         {
@@ -366,7 +393,8 @@ else if (_session is not null)
 
     private async Task NextAsync()
     {
-        if (_session is not { IsCurrentAnswered: true })
+        // Not while the answer is still being saved: the save belongs to the current question.
+        if (_checking || _session is not { IsCurrentAnswered: true })
         {
             return;
         }
