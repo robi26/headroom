@@ -1,8 +1,8 @@
 @implements IAsyncDisposable
 @inject IAudioEngine Engine
 
-<div class="meter" role="group" aria-label="Output level">
-    <span class="label">Out</span>
+<div class="meter" role="group" aria-label="@L["Meter.Label"]">
+    <span class="label">@L["Meter.Out"]</span>
     @* Filled by the TypeScript meter (ADR-0010). *@
     <div class="meter-host" @ref="_host"></div>
 </div>

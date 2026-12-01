@@ -11,7 +11,10 @@ public interface IExperimentCatalog
         string.IsNullOrEmpty(id) ? null : (await GetAllAsync()).FirstOrDefault(e => e.Id == id);
 }
 
-/// <summary>Loads wwwroot/data/experiments.json once.</summary>
+/// <summary>
+/// Loads the experiments once: wwwroot/data/experiments.{language}.json for a translated language
+/// (ADR-0014), wwwroot/data/experiments.json for English or when there is no translation.
+/// </summary>
 public sealed class HttpExperimentCatalog(HttpClient http) : IExperimentCatalog
 {
     private Task<IReadOnlyList<Experiment>>? _all;
@@ -29,6 +32,16 @@ public sealed class HttpExperimentCatalog(HttpClient http) : IExperimentCatalog
 
     private async Task<IReadOnlyList<Experiment>> LoadAsync()
     {
+        var language = Localization.Languages.Current;
+        if (language != Localization.Languages.English)
+        {
+            using var response = await http.GetAsync(new Uri($"data/experiments.{language.Code}.json", UriKind.Relative));
+            if (response.IsSuccessStatusCode)
+            {
+                return ExperimentCatalog.Parse(await response.Content.ReadAsStringAsync());
+            }
+        }
+
         var json = await http.GetStringAsync(new Uri("data/experiments.json", UriKind.Relative));
         return ExperimentCatalog.Parse(json);
     }

@@ -34,7 +34,7 @@ public sealed class TrainingService(IProgressStore store, ListeningSetupService 
     /// <summary>The stored form of <see cref="Current"/>, with its running totals.</summary>
     public SessionRecord? ActiveRecord { get; private set; }
 
-    /// <summary>Set when a session or answer could not be saved.</summary>
+    /// <summary>The browser's reason when a session or answer could not be saved; null while saving works.</summary>
     public string? StorageError { get; private set; }
 
     /// <summary>Starts a new band session at <paramref name="level"/>, replacing any active session.</summary>
@@ -233,7 +233,8 @@ public sealed class TrainingService(IProgressStore store, ListeningSetupService 
         }
         catch (JSException ex)
         {
-            StorageError = $"Your results can't be saved in this browser, so they last for this visit only. ({ex.Message})";
+            // The browser's reason; pages show it inside the Training.StorageError text.
+            StorageError = ex.Message;
         }
     }
 }

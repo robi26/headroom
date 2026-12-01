@@ -3,7 +3,7 @@ using Headroom.Web.Components;
 
 namespace Headroom.Web.Tests;
 
-public class SegmentedControlTests : BunitContext
+public class SegmentedControlTests : WebTestContext
 {
     private static readonly IReadOnlyList<SegmentOption<int>> Options =
         [new(1, "One"), new(2, "Two"), new(3, "Three")];

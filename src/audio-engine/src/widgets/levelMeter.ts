@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { AudioEngine } from '../engine';
 import { gainToDb } from '../decibels';
 import { clamp } from '../scales';
@@ -45,7 +46,7 @@ export class LevelMeter {
     this.g = this.canvas.getContext('2d')!;
     this.text = document.createElement('span');
     this.text.className = 'hr-meter__text';
-    this.text.textContent = 'Silent';
+    this.text.textContent = t('silent');
     host.append(this.canvas, this.text);
 
     this.stopWatchingTheme = watchTheme(() => (this.theme = readTheme(this.host)));
@@ -110,8 +111,8 @@ export class LevelMeter {
     if (time - this.lastTextTime > TEXT_INTERVAL_MS) {
       this.lastTextTime = time;
       this.text.textContent = Number.isFinite(this.rmsDb) && this.rmsDb > FLOOR_DB
-        ? `RMS ${fmt(this.rmsDb)} · peak ${fmt(this.holdDb)} dBFS`
-        : 'Silent';
+        ? t('meter', fmt(this.rmsDb), fmt(this.holdDb))
+        : t('silent');
     }
     this.frame = requestAnimationFrame(this.draw);
   };

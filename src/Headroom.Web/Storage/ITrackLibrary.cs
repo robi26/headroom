@@ -14,8 +14,16 @@ public sealed record TrackInfo(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
-/// <summary>Thrown when a chosen file can't be used as a track; the message is meant for the user.</summary>
-public sealed class TrackImportException(string message, Exception? inner = null) : Exception(message, inner);
+/// <summary>Thrown when a chosen file can't be used as a track.</summary>
+/// <param name="code">Why: "no-file", "too-large", "undecodable", "silent", or "other"; the page turns it into text (Tracks.Error.*).</param>
+/// <param name="detail">The file name, the size limit in MB, or the browser's message for "other".</param>
+public sealed class TrackImportException(string code, string detail, Exception? inner = null)
+    : Exception($"Track import failed: {code} {detail}", inner)
+{
+    public string Code { get; } = code;
+
+    public string Detail { get; } = detail;
+}
 
 /// <summary>The user's own tracks, kept in the browser and never uploaded (ADR-0004, ADR-0006).</summary>
 public interface ITrackLibrary

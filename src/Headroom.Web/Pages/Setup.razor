@@ -5,71 +5,65 @@
 @using Headroom.Core.Listening
 @using System.Globalization
 
-<PageTitle>Listening setup · Headroom</PageTitle>
+<PageTitle>@L["Setup.Label"] · Headroom</PageTitle>
 
 <div class="titles">
-    <span class="label">Listening setup</span>
-    <h1>Set a comfortable listening level</h1>
-    <p class="muted intro">Ear training means long sessions with boosts and test tones. Set the level once, and Headroom keeps every exercise around it. A limiter on the output stops sudden peaks.</p>
+    <span class="label">@L["Setup.Label"]</span>
+    <h1>@L["Setup.Heading"]</h1>
+    <p class="muted intro">@L["Setup.Intro"]</p>
 </div>
 
 <section class="card step" aria-labelledby="device-title">
-    <h2 id="device-title"><span class="mono num">1</span>What do you listen on?</h2>
+    <h2 id="device-title"><span class="mono num">1</span>@L["Setup.DeviceQuestion"]</h2>
     <div class="devices" role="radiogroup" aria-labelledby="device-title">
         @foreach (var device in Devices)
         {
-            var value = device.Device;
+            var value = device;
             <label class="device @(value == _device ? "on" : "")">
                 <input type="radio" name="device" checked="@(value == _device)" @onchange="() => _device = value" />
-                <span class="name">@ListeningSetup.DeviceName(value)</span>
-                <span class="muted small">@device.Note</span>
+                <span class="name">@L[$"Device.{value}"]</span>
+                <span class="muted small">@L[$"Setup.Note.{value}"]</span>
             </label>
         }
     </div>
 </section>
 
 <section class="card step" aria-labelledby="level-title">
-    <h2 id="level-title"><span class="mono num">2</span>Play the reference noise and set the level</h2>
+    <h2 id="level-title"><span class="mono num">2</span>@L["Setup.LevelHeading"]</h2>
     <ol class="muted howto">
-        <li>Turn your computer's volume down, then press play.</li>
-        <li>Raise the volume until the noise is clearly audible but comfortable, about as loud as a quiet conversation.</li>
-        <li>Fine-tune with the slider below if you like. Then leave the volume there while you practise.</li>
+        <li>@L["Setup.Step1"]</li>
+        <li>@L["Setup.Step2"]</li>
+        <li>@L["Setup.Step3"]</li>
     </ol>
     <div class="toolbar">
-        <button type="button" id="setup-play" class="btn primary" disabled="@(!Ready)" @onclick="TogglePlayAsync">@(Playing ? "Stop noise" : "Play reference noise")</button>
+        <button type="button" id="setup-play" class="btn primary" disabled="@(!Ready)" @onclick="TogglePlayAsync">@(Playing ? L["Setup.StopNoise"] : L["Setup.PlayNoise"])</button>
         <LevelMeter />
     </div>
     <div class="field level">
-        <div class="field-head"><label class="label" for="setup-level">Headroom output level</label><span class="mono">@AudioFormat.Db(_levelDb)</span></div>
+        <div class="field-head"><label class="label" for="setup-level">@L["Setup.OutputLevel"]</label><span class="mono">@AudioFormat.Db(_levelDb)</span></div>
         <input id="setup-level" type="range" min="@ListeningSetup.MinOutputLevelDb" max="@ListeningSetup.MaxOutputLevelDb" step="0.5"
                value="@_levelDb.ToString(CultureInfo.InvariantCulture)" aria-valuetext="@AudioFormat.Db(_levelDb)" @oninput="OnLevelInput" />
     </div>
     @if (EngineError is not null)
     {
-        <p class="error" role="alert">Audio problem: @EngineError</p>
+        <p class="error" role="alert">@L["Common.AudioProblem", EngineError]</p>
     }
 </section>
 
 <div class="toolbar">
-    <button type="button" id="setup-save" class="btn primary" @onclick="SaveAsync">Save and continue</button>
+    <button type="button" id="setup-save" class="btn primary" @onclick="SaveAsync">@L["Setup.Save"]</button>
     @if (_saved)
     {
         <span role="status" class="muted">
-            Saved@(Listening.StoredForThisVisitOnly ? " for this visit only: your browser does not allow Headroom to store it" : "").
+            @(Listening.StoredForThisVisitOnly ? L["Setup.SavedThisVisit"] : L["Setup.Saved"])
         </span>
     }
 </div>
 
 @code {
-    private sealed record DeviceChoice(PlaybackDevice Device, string Note);
-
-    private static readonly DeviceChoice[] Devices =
-    [
-        new(PlaybackDevice.Headphones, "Best for ear training: the full range, no room in between."),
-        new(PlaybackDevice.StudioMonitors, "Full range, if your room is reasonably treated."),
-        new(PlaybackDevice.LaptopSpeakers, "Little low end. Exercises will skip the lowest bands."),
-        new(PlaybackDevice.PhoneSpeakers, "Very little low end. Exercises will skip bands below 250 Hz."),
-    ];
+    /// <summary>The devices in the order shown; names and notes come from the resources (Device.*, Setup.Note.*).</summary>
+    private static readonly PlaybackDevice[] Devices =
+        [PlaybackDevice.Headphones, PlaybackDevice.StudioMonitors, PlaybackDevice.LaptopSpeakers, PlaybackDevice.PhoneSpeakers];
 
     [SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnUrl { get; set; }
 

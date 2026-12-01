@@ -2,36 +2,36 @@
 @inject IExperimentCatalog Experiments
 @using Headroom.Core.Experiments
 
-<PageTitle>Explore · Headroom</PageTitle>
+<PageTitle>@L["Nav.Explore"] · Headroom</PageTitle>
 
 <div class="titles">
-    <span class="label accent">Explore</span>
-    <h1>Play with any setting and see what it does</h1>
-    <p class="muted intro">No scores here. Change a parameter, listen, and watch the spectrum and the curve follow.</p>
+    <span class="label accent">@L["Nav.Explore"]</span>
+    <h1>@L["Home.ExploreTitle"]</h1>
+    <p class="muted intro">@L["Explore.Intro"]</p>
 </div>
 
 <div class="tools">
     <a class="tool card" href="explore/eq">
-        <span class="label">Tool</span>
-        <h2>EQ playground</h2>
-        <p class="muted">An EQ with one to five bands on pink noise or your own music. Drag the curve, compare with the original, see both spectra.</p>
+        <span class="label">@L["Explore.Tool"]</span>
+        <h2>@L["Eq.Title"]</h2>
+        <p class="muted">@L["Explore.EqText"]</p>
     </a>
     <a class="tool card" href="explore/tone">
-        <span class="label">Tool</span>
-        <h2>Tone generator</h2>
-        <p class="muted">A sine tone from 20 Hz to 20 kHz with note name, wavelength and octave steps.</p>
+        <span class="label">@L["Explore.Tool"]</span>
+        <h2>@L["Tone.Title"]</h2>
+        <p class="muted">@L["Explore.ToneText"]</p>
     </a>
 </div>
 
 <section aria-labelledby="experiments-title" class="experiments">
-    <h2 id="experiments-title">Guided experiments</h2>
+    <h2 id="experiments-title">@L["Explore.Experiments"]</h2>
     @if (_experiments is null)
     {
-        <p class="muted">Loading…</p>
+        <p class="muted">@L["Common.Loading"]</p>
     }
     else if (_error is not null)
     {
-        <p class="error" role="alert">The experiments could not be loaded: @_error</p>
+        <p class="error" role="alert">@L["Explore.LoadError", _error ?? ""]</p>
     }
     else
     {
@@ -39,7 +39,7 @@
             @foreach (var e in _experiments)
             {
                 <a class="experiment" href="@Href(e)">
-                    <span class="mono meta">@(e.Tool == ExperimentTool.Eq ? "EQ" : "Tone") · @e.Minutes min</span>
+                    <span class="mono meta">@(e.Tool == ExperimentTool.Eq ? "EQ" : L["Explore.ToneShort"]) · @L["Explore.Minutes", e.Minutes]</span>
                     <span class="name">@e.Title</span>
                     <span class="muted summary">@e.Summary</span>
                 </a>

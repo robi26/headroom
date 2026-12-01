@@ -16,7 +16,7 @@ public sealed class JsTrackLibrary(IJSRuntime js) : ITrackLibrary, IAsyncDisposa
         }
         catch (JSException ex)
         {
-            throw new TrackImportException(FirstLine(ex.Message), ex);
+            throw Parse(FirstLine(ex.Message), ex);
         }
     }
 
@@ -30,6 +30,15 @@ public sealed class JsTrackLibrary(IJSRuntime js) : ITrackLibrary, IAsyncDisposa
         await (await _module.GetAsync()).InvokeVoidAsync("deleteTrack", id);
 
     public ValueTask DisposeAsync() => _module.DisposeAsync();
+
+    /// <summary>"headroom:too-large:200" from storage.js, or any other browser error.</summary>
+    internal static TrackImportException Parse(string message, Exception? inner = null)
+    {
+        var parts = message.Split(':', 3);
+        return parts is ["headroom", var code, var detail]
+            ? new TrackImportException(code, detail, inner)
+            : new TrackImportException("other", message, inner);
+    }
 
     /// <summary>JS errors arrive with their stack trace; the user only needs the message.</summary>
     private static string FirstLine(string message)

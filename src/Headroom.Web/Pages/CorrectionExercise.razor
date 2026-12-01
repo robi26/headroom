@@ -10,15 +10,20 @@
 @using Headroom.Core.Frequencies
 @using Headroom.Web.Storage
 
-<PageTitle>EQ correction · Headroom</PageTitle>
+<PageTitle>@L.ExerciseName(ExerciseKind.EqCorrection) · Headroom</PageTitle>
 
 <div class="exercise-page">
-@if (_session is null)
+@if (!_loaded)
+{
+    @* Until the saved listening setup is read, nothing is known yet: don't flash the setup notice. *@
+    <p class="muted" role="status">@L["Common.Loading"]</p>
+}
+else if (_session is null)
 {
     @* Questions depend on the playback device (ADR-0008), so a session starts only after the setup. *@
     <div class="titles">
-        <span class="label path-a">Train · EQ correction</span>
-        <h1>First, your listening setup</h1>
+        <span class="label path-a">@L["Train.Label", L.ExerciseName(ExerciseKind.EqCorrection)]</span>
+        <h1>@L["Exercise.SetupFirst"]</h1>
     </div>
     <ListeningNotice />
 }
@@ -30,18 +35,18 @@ else
 
     <div class="page-head">
         <div class="titles">
-            <span class="label path-a">Train · EQ correction</span>
-            <h1>@(_session.IsFinished ? "Session complete" : $"Question {_session.CurrentIndex + 1} of {_session.QuestionCount}")</h1>
-            <span class="mono muted small">Level @level.Number · @level.Summary · @SourceName</span>
+            <span class="label path-a">@L["Train.Label", L.ExerciseName(ExerciseKind.EqCorrection)]</span>
+            <h1>@(_session.IsFinished ? L["Exercise.Complete"] : L["Exercise.QuestionOf", _session.CurrentIndex + 1, _session.QuestionCount])</h1>
+            <span class="mono muted small">@L["Exercise.LevelSourceLine", level.Number, L.LevelSummary(ExerciseKind.EqCorrection, level.Number), SourceName]</span>
         </div>
         <div class="toolbar">
-            <span class="mono score" aria-live="polite">Score <strong>@_session.Points</strong>@if (_lastScore is { Points: > 0 } && _session.IsCurrentAnswered)
+            <span class="mono score" aria-live="polite">@L["Exercise.Score"] <strong>@_session.Points</strong>@if (_lastScore is { Points: > 0 } && _session.IsCurrentAnswered)
                 {
                     <span class="delta"> +@_lastScore.Points</span>
                 }</span>
             @if (!_session.IsFinished)
             {
-                <button type="button" id="end-session" class="btn" @onclick="EndSession">End session</button>
+                <button type="button" id="end-session" class="btn" @onclick="EndSession">@L["Exercise.End"]</button>
             }
         </div>
     </div>
@@ -55,11 +60,11 @@ else
 
     @if (Training.StorageError is not null)
     {
-        <p class="error" role="alert">@Training.StorageError</p>
+        <p class="error" role="alert">@L["Training.StorageError", Training.StorageError]</p>
     }
     @if (_trackMissing)
     {
-        <p class="error" role="alert">The track of this session is no longer in your library, so pink noise plays instead.</p>
+        <p class="error" role="alert">@L["Exercise.TrackMissing"]</p>
     }
 
     @if (_session.IsFinished)
@@ -68,11 +73,11 @@ else
             <div class="summary-score">
                 <span class="mono big">@_session.Points<span class="muted"> / @_session.MaxPoints</span></span>
                 <h2 id="summary-title">@SummaryTitle()</h2>
-                <p class="muted">On average @Db(Average(s => s.RemainingDb)) left of @Db(Average(s => s.HiddenDb)) per question.</p>
+                <p class="muted">@L["Correction.AverageLine", Db(Average(s => s.RemainingDb)), Db(Average(s => s.HiddenDb))]</p>
             </div>
             <table class="mono answers">
-                <caption class="label">Your corrections</caption>
-                <thead><tr><th scope="col">#</th><th scope="col">Hidden EQ</th><th scope="col">Your EQ</th><th scope="col" class="num">Left over</th><th scope="col" class="num">Points</th></tr></thead>
+                <caption class="label">@L["Correction.YourCorrections"]</caption>
+                <thead><tr><th scope="col">#</th><th scope="col">@L["Correction.Hidden"]</th><th scope="col">@L["Correction.Yours"]</th><th scope="col" class="num">@L["Correction.LeftOver"]</th><th scope="col" class="num">@L["Exercise.Points"]</th></tr></thead>
                 <tbody>
                     @for (var i = 0; i < _session.QuestionCount; i++)
                     {
@@ -82,18 +87,18 @@ else
                             <td>@Describe(_session.Questions[i].Hidden)</td>
                             <td>@Describe(_session.AnswerAt(i)!)</td>
                             <td class="num">@Db(s.RemainingDb)</td>
-                            <td class="num"><span class="sr-only">@VerdictDisplay.Name(s.Verdict), </span>@s.Points / @s.MaxPoints</td>
+                            <td class="num"><span class="sr-only">@VerdictDisplay.Name(L, s.Verdict), </span>@s.Points / @s.MaxPoints</td>
                         </tr>
                     }
                 </tbody>
             </table>
             <div class="toolbar">
-                <button type="button" id="again" class="btn primary" @onclick="() => RestartAsync(level)">Again at level @level.Number</button>
+                <button type="button" id="again" class="btn primary" @onclick="() => RestartAsync(level)">@L["Exercise.Again", level.Number]</button>
                 @if (CorrectionCatalog.NextLevel(level) is { } next)
                 {
-                    <button type="button" id="next-level" class="btn" @onclick="() => RestartAsync(next)">Try level @next.Number</button>
+                    <button type="button" id="next-level" class="btn" @onclick="() => RestartAsync(next)">@L["Exercise.TryLevel", next.Number]</button>
                 }
-                <a class="btn" href="train" @onclick="EndSession" @onclick:preventDefault>Back to Train</a>
+                <a class="btn" href="train" @onclick="EndSession" @onclick:preventDefault>@L["Exercise.BackToTrain"]</a>
             </div>
         </section>
     }
@@ -111,60 +116,60 @@ else
                     <div class="verdict-text">
                         <h2 id="verdict-title" tabindex="-1" @ref="_verdictHeading">@VerdictTitle(score)</h2>
                         <dl class="eqs">
-                            <div><dt class="label">Hidden EQ</dt><dd class="mono">@Describe(question.Hidden)</dd></div>
-                            <div><dt class="label">Your EQ</dt><dd class="mono">@Describe(_session.AnswerAt(_session.CurrentIndex)!)</dd></div>
+                            <div><dt class="label">@L["Correction.Hidden"]</dt><dd class="mono">@Describe(question.Hidden)</dd></div>
+                            <div><dt class="label">@L["Correction.Yours"]</dt><dd class="mono">@Describe(_session.AnswerAt(_session.CurrentIndex)!)</dd></div>
                         </dl>
-                        <p class="muted">The ideal correction is the opposite gain at the same frequency@(question.Hidden.Any(h => h.Kind == FilterKind.Peaking) ? " and Q" : "").</p>
+                        <p class="muted">@(question.Hidden.Any(h => h.Kind == FilterKind.Peaking) ? L["Correction.IdealBell"] : L["Correction.IdealShelf"])</p>
                     </div>
                 </div>
                 <table class="mono points">
-                    <caption class="label">Points</caption>
+                    <caption class="label">@L["Exercise.Points"]</caption>
                     <tbody>
-                        <tr><td>Before your EQ</td><td class="num">@Db(score.HiddenDb)</td></tr>
-                        <tr><td>Left over</td><td class="num">@Db(score.RemainingDb)</td></tr>
-                        <tr class="total"><td>This question</td><td class="num">+@score.Points / @score.MaxPoints</td></tr>
+                        <tr><td>@L["Correction.Before"]</td><td class="num">@Db(score.HiddenDb)</td></tr>
+                        <tr><td>@L["Correction.LeftOver"]</td><td class="num">@Db(score.RemainingDb)</td></tr>
+                        <tr class="total"><td>@L["Exercise.ThisQuestion"]</td><td class="num">+@score.Points / @score.MaxPoints</td></tr>
                     </tbody>
                 </table>
-                <p class="muted small points-note">Average difference from the original over 20 Hz–20 kHz, every octave counted equally.</p>
+                <p class="muted small points-note">@L["Correction.PointsNote"]</p>
             </section>
         }
 
-        <section class="card listen" aria-label="Listen">
-            <div class="ab-row" role="group" aria-label="Listen to">
+        <section class="card listen" aria-label="@L["Exercise.Listen"]">
+            <div class="ab-row" role="group" aria-label="@L["Correction.ListenTo"]">
                 @foreach (var option in ListenOptions)
                 {
                     var o = option;
                     <button type="button" id="@($"listen-{o.Id}")" class="ab @(o.Path == MonitorPath.A ? "a" : "b")" aria-pressed="@(_listen == o.Listen ? "true" : "false")" @onclick="() => SetListenAsync(o.Listen)">
                         <span class="ab-key" aria-hidden="true">@o.Key</span>
-                        <span class="ab-text"><span class="ab-name">@o.Name</span><span class="muted small">@o.Detail</span></span>
+                        <span class="ab-text"><span class="ab-name">@L[o.NameKey]</span><span class="muted small">@L[o.DetailKey]</span></span>
                     </button>
                 }
             </div>
             <div class="toolbar">
                 <PlayButton Id="exercise-play" Playing="Playing" Disabled="@(!Ready || !Listening.IsConfigured)" OnClick="TogglePlayAsync" />
-                <span class="muted">@SourceName, looping. @(answered ? "Compare the three to hear what your EQ fixed and what it missed." : "Switch between them as often as you like.")</span>
+                <span class="muted">@L["Exercise.Looping", SourceName] @(answered ? L["Correction.CompareThree"] : L["Correction.SwitchFreely"])</span>
                 <LevelMeter />
             </div>
         </section>
 
-        <section class="card reveal" aria-label="@(answered ? "Hidden EQ and your EQ" : "Your EQ")">
+        <section class="card reveal" aria-label="@(answered ? L["Correction.BothRegion"] : L["Correction.Yours"])">
             <div class="reveal-head">
                 <div class="legend">
                     @if (answered)
                     {
-                        <span><i class="swatch-hidden"></i>Hidden EQ</span>
-                        <span><i class="swatch-curve"></i>Your EQ</span>
-                        <span><i class="swatch-left"></i>Left over</span>
+                        <span><i class="swatch-hidden"></i>@L["Correction.Hidden"]</span>
+                        <span><i class="swatch-curve"></i>@L["Correction.Yours"]</span>
+                        <span><i class="swatch-left"></i>@L["Correction.LeftOver"]</span>
                     }
                     else
                     {
-                        <span><i class="swatch-curve"></i>Your EQ</span>
+                        <span><i class="swatch-curve"></i>@L["Correction.Yours"]</span>
                         <span>@FindText(level)</span>
                     }
                 </div>
                 @if (!answered)
                 {
-                    <button type="button" id="reset-eq" class="btn" @onclick="ResetAsync">Reset my EQ</button>
+                    <button type="button" id="reset-eq" class="btn" @onclick="ResetAsync">@L["Correction.Reset"]</button>
                 }
             </div>
             <SpectrumPlot @key="@($"{question.Index}-{answered}")" @ref="_plot" Options="_plotOptions" InitialBands="_bands" InitialSelectedBand="_selected" Listener="this" Height="340" />
@@ -181,7 +186,7 @@ else
                         var band = _bands[i];
                         <button type="button" class="readout" style="--band: var(--band-@(i % 5 + 1))" aria-pressed="@(index == _selected ? "true" : "false")" @onclick="() => SelectAsync(index)">
                             <span class="label"><i class="band-dot" aria-hidden="true"></i>@(index + 1) · @KindName(band.Kind)</span>
-                            <span class="mono">@AudioFormat.Hz(band.FrequencyHz) · @AudioFormat.Db(band.GainDb)@(level.FindGain ? "" : " (set)")@(band.Kind == FilterKind.Peaking ? $" · Q {AudioFormat.Q(band.Q)}{(level.FindQ ? "" : " (set)")}" : "")</span>
+                            <span class="mono">@AudioFormat.Hz(band.FrequencyHz) · @AudioFormat.Db(band.GainDb)@(level.FindGain ? "" : $" {L["Correction.Set"]}")@(band.Kind == FilterKind.Peaking ? $" · Q {AudioFormat.Q(band.Q)}{(level.FindQ ? "" : $" {L["Correction.Set"]}")}" : "")</span>
                         </button>
                     }
                 </div>
@@ -189,8 +194,8 @@ else
                 {
                     <div class="field">
                         <div class="field-head">
-                            <label class="label" for="correction-q">Q of band @(_selected + 1)</label>
-                            <span class="mono">@AudioFormat.Q(_bands[_selected].Q) <span class="muted">≈ @AudioFormat.Octaves(FrequencyMath.BandwidthOctavesFromQ(_bands[_selected].Q))</span></span>
+                            <label class="label" for="correction-q">@L["Correction.QOfBand", _selected + 1]</label>
+                            <span class="mono">@AudioFormat.Q(_bands[_selected].Q) <span class="muted">≈ @L.OctaveWidth(FrequencyMath.BandwidthOctavesFromQ(_bands[_selected].Q))</span></span>
                         </div>
                         <input id="correction-q" type="range" min="0" max="1000" step="1" value="@QPosition"
                                aria-valuetext="Q @AudioFormat.Q(_bands[_selected].Q)" @oninput="OnQInput" />
@@ -202,15 +207,15 @@ else
         @if (answered)
         {
             <div class="after">
-                <section class="card practise" aria-label="What to listen for">
-                    <span class="label accent">Listen for it</span>
-                    <p>Switch between <strong>Changed</strong> and <strong>Corrected</strong>: the yellow area is what your EQ didn't fix. Where it rises above zero there is still too much, where it dips there is too little.</p>
+                <section class="card practise" aria-label="@L["Practise.Region"]">
+                    <span class="label accent">@L["Practise.Label"]</span>
+                    <p>@L["Correction.ListenHint"]</p>
                 </section>
                 <div class="next">
                     <button type="button" id="next" class="btn primary wide tall" disabled="@_checking" @onclick="NextAsync">
-                        @(_session.CurrentIndex + 1 < _session.QuestionCount ? "Next question" : "See your results")
+                        @(_session.CurrentIndex + 1 < _session.QuestionCount ? L["Exercise.NextQuestion"] : L["Exercise.SeeResults"])
                     </button>
-                    <span class="muted small">or press <kbd>Enter</kbd></span>
+                    <span class="muted small">@((MarkupString)L["Exercise.OrPressEnter"].Value)</span>
                 </div>
             </div>
         }
@@ -218,18 +223,18 @@ else
         {
             <div class="footer">
                 <p class="shortcuts muted">
-                    <span><kbd>Space</kbd> play</span>
-                    <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> original / changed / corrected</span>
-                    <span><kbd>Enter</kbd> check</span>
+                    <span><kbd>Space</kbd> @L["Shortcut.Play"]</span>
+                    <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> @L["Correction.Shortcut123"]</span>
+                    <span><kbd>Enter</kbd> @L["Shortcut.Check"]</span>
                 </p>
-                <button type="button" id="check" class="btn primary wide" disabled="@_checking" @onclick="CheckAsync">Check my correction</button>
+                <button type="button" id="check" class="btn primary wide" disabled="@_checking" @onclick="CheckAsync">@L["Exercise.CheckMine"]</button>
             </div>
         }
     }
 
     @if (EngineError is not null)
     {
-        <p class="error" role="alert">Audio problem: @EngineError</p>
+        <p class="error" role="alert">@L["Common.AudioProblem", EngineError]</p>
     }
 }
 </div>
@@ -247,13 +252,15 @@ else
         Corrected,
     }
 
-    private sealed record ListenOption(Listen Listen, string Id, string Key, string Name, string Detail, MonitorPath Path);
+    /// <param name="NameKey">Resource key of the name.</param>
+    /// <param name="DetailKey">Resource key of the line under it.</param>
+    private sealed record ListenOption(Listen Listen, string Id, string Key, string NameKey, string DetailKey, MonitorPath Path);
 
     private static readonly IReadOnlyList<ListenOption> ListenOptions =
     [
-        new(Listen.Original, "original", "1", "Original", "As it should sound", MonitorPath.A),
-        new(Listen.Changed, "changed", "2", "Changed", "With the hidden EQ", MonitorPath.B),
-        new(Listen.Corrected, "corrected", "3", "Corrected", "Changed + your EQ", MonitorPath.B),
+        new(Listen.Original, "original", "1", "Exercise.Original", "Correction.OriginalDetail", MonitorPath.A),
+        new(Listen.Changed, "changed", "2", "Exercise.Changed", "Correction.ChangedDetail", MonitorPath.B),
+        new(Listen.Corrected, "corrected", "3", "Correction.Corrected", "Correction.CorrectedDetail", MonitorPath.B),
     ];
 
     private static readonly IReadOnlyList<string> ShortcutKeys = ["Space", "Enter", "1", "2", "3"];
@@ -272,10 +279,13 @@ else
     private bool _trackMissing;
     private CorrectionScore? _lastScore;
     private bool _checking;
+
+    /// <summary>OnInitializedAsync has read the listening setup and picked the session.</summary>
+    private bool _loaded;
     private ElementReference _verdictHeading;
     private bool _focusVerdict;
 
-    private string SourceName => Training.Track is { } track && !_trackMissing ? track.Name : "Pink noise";
+    private string SourceName => Training.Track is { } track && !_trackMissing ? track.Name : L["Source.Pink"];
 
     private int QPosition => (int)Math.Round(QScale.ToUnit(_bands[_selected].Q) * 1000);
 
@@ -284,6 +294,7 @@ else
         await Listening.LoadAsync();
         if (Listening.Current is not { } setup)
         {
+            _loaded = true;
             await base.OnInitializedAsync();
             return;
         }
@@ -298,7 +309,9 @@ else
         _session = active ?? await Training.StartCorrectionAsync(CorrectionCatalog.Level(Level ?? 1), track: null);
         // Before the next await: the page renders while it waits, and the plot must attach with these bands.
         LoadQuestion();
+        _loaded = true;
         _source = await SourceAsync();
+        _loaded = true;
         await base.OnInitializedAsync();
     }
 
@@ -541,27 +554,22 @@ else
 
     // ------------------------------------------------------------ text
 
-    private static string VerdictTitle(CorrectionScore score) => score.Verdict switch
+    private string VerdictTitle(CorrectionScore score) => score.Verdict switch
     {
-        Verdict.Correct => "Well corrected",
-        Verdict.Close => "Partly corrected",
-        _ when score.Improvement < 0 => "That made it worse",
-        _ => "Not corrected yet",
+        Verdict.Correct => L["Correction.Well"],
+        Verdict.Close => L["Correction.Partly"],
+        _ when score.Improvement < 0 => L["Correction.Worse"],
+        _ => L["Correction.NotYet"],
     };
 
-    private static string FindText(CorrectionLevel level) =>
-        level.FindQ ? "Find frequency, gain and Q" : level.FindGain ? "Find frequency and gain (Q is set)" : "Find the frequency (gain and Q are set)";
+    private string FindText(CorrectionLevel level) =>
+        level.FindQ ? L["Correction.FindAll"] : level.FindGain ? L["Correction.FindFreqGain"] : L["Correction.FindFreq"];
 
-    private static string Describe(IEnumerable<ProcessorSpec> bands) =>
+    private string Describe(IEnumerable<ProcessorSpec> bands) =>
         string.Join(" + ", bands.OrderBy(b => b.FrequencyHz).Select(b =>
             $"{KindName(b.Kind)} {AudioFormat.Hz(b.FrequencyHz)} {AudioFormat.Db(b.GainDb)}{(b.Kind == FilterKind.Peaking ? $" Q {AudioFormat.Q(b.Q)}" : "")}"));
 
-    private static string KindName(FilterKind kind) => kind switch
-    {
-        FilterKind.LowShelf => "Low shelf",
-        FilterKind.HighShelf => "High shelf",
-        _ => "Bell",
-    };
+    private string KindName(FilterKind kind) => L[$"Filter.{kind}"];
 
     private static string Db(double db) => $"{db.ToString("0.0", CultureInfo.InvariantCulture)} dB";
 
@@ -574,9 +582,9 @@ else
         var percent = Math.Round(share * 100).ToString(CultureInfo.InvariantCulture);
         return share switch
         {
-            >= 0.8 => $"{percent} %: ready for the next level",
-            >= 0.5 => $"{percent} %: getting there",
-            _ => $"{percent} %: keep practising; the EQ playground lets you try corrections without a score",
+            >= 0.8 => L["Summary.Ready", percent],
+            >= 0.5 => L["Summary.GettingThere", percent],
+            _ => L["Correction.SummaryLow", percent],
         };
     }
 }

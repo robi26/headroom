@@ -22,6 +22,7 @@
   <ItemGroup>
     <!-- The shipped experiments are checked by ExperimentCatalogTests. -->
     <None Include="..\..\src\Headroom.Web\wwwroot\data\experiments.json" Link="Data\experiments.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\Headroom.Web\wwwroot\data\experiments.de.json" Link="Data\experiments.de.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

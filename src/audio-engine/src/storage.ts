@@ -117,24 +117,32 @@ export async function getSessionResults(sessionId: string): Promise<ResultRecord
 }
 
 /**
+ * Errors of importTrack carry a code .NET turns into text in the user's language (ADR-0014):
+ * "headroom:<code>:<detail>".
+ */
+function importError(code: 'no-file' | 'too-large' | 'undecodable' | 'silent', detail = ''): Error {
+  return new Error(`headroom:${code}:${detail}`);
+}
+
+/**
  * Imports the file chosen in a file input as a track. It is decoded once here, to reject files the
  * browser can't play and to measure its level; then the original file is stored as it is.
  */
 export async function importTrack(input: HTMLInputElement, id: string): Promise<TrackInfo> {
   const file = input.files?.[0];
   input.value = ''; // choosing the same file again fires a new change event
-  if (!file) throw new Error('No file was chosen.');
-  if (file.size > MAX_TRACK_BYTES) throw new Error(`The file is larger than ${MAX_TRACK_BYTES / 1024 / 1024} MB.`);
+  if (!file) throw importError('no-file');
+  if (file.size > MAX_TRACK_BYTES) throw importError('too-large', String(MAX_TRACK_BYTES / 1024 / 1024));
 
   let audio: AudioBuffer;
   try {
     audio = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await file.arrayBuffer());
   } catch {
-    throw new Error(`This browser can't play "${file.name}". Try MP3, AAC/M4A, Ogg/Opus, FLAC or WAV.`);
+    throw importError('undecodable', file.name);
   }
   const channels = Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i));
   const gainDb = trackLevelCorrectionDb(channels);
-  if (gainDb === null) throw new Error(`"${file.name}" is silent.`);
+  if (gainDb === null) throw importError('silent', file.name);
 
   const now = new Date().toISOString();
   const track: StoredTrack = {

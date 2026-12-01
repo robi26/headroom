@@ -18,6 +18,8 @@
     <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
     <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
     <script type="importmap"></script>
+    <!-- First guess of the language for the texts below, before .NET starts and sets it for good (ADR-0014). -->
+    <script>if ((navigator.language || '').toLowerCase().startsWith('de')) document.documentElement.lang = 'de';</script>
 </head>
 
 <body>
@@ -30,9 +32,9 @@
     </div>
 
     <div id="blazor-error-ui" role="alert">
-        Something went wrong.
-        <a href="." class="reload">Reload</a>
-        <button type="button" class="dismiss" aria-label="Dismiss">&times;</button>
+        <span class="i18n-en">Something went wrong.</span><span class="i18n-de">Etwas ist schiefgelaufen.</span>
+        <a href="." class="reload"><span class="i18n-en">Reload</span><span class="i18n-de">Neu laden</span></a>
+        <button type="button" class="dismiss"><span aria-hidden="true">&times;</span><span class="sr-only"><span class="i18n-en">Dismiss</span><span class="i18n-de">Schliessen</span></span></button>
     </div>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
     <script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>

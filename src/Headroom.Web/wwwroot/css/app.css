@@ -125,6 +125,7 @@ a:hover { color: var(--b-hover); }
 }
 
 .blazor-error-boundary::after { content: "Something went wrong in this part of the page."; }
+:root:lang(de) .blazor-error-boundary::after { content: "In diesem Teil der Seite ist etwas schiefgelaufen."; }
 
 .loading-progress {
   position: absolute;
@@ -159,6 +160,11 @@ a:hover { color: var(--b-hover); }
 }
 
 .loading-progress-text::after { content: var(--blazor-load-percentage-text, "Loading"); }
+:root:lang(de) .loading-progress-text::after { content: var(--blazor-load-percentage-text, "Wird geladen"); }
+
+/* Static texts in index.html, shown before .NET runs: one span per language (ADR-0014). */
+:root:lang(de) .i18n-en,
+:root:not(:lang(de)) .i18n-de { display: none; }
 
 /* Form controls shared by Explore pages */
 input[type="range"] {

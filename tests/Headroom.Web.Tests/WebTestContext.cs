@@ -1,3 +1,4 @@
+using System.Globalization;
 using Bunit;
 using Headroom.Core.Listening;
 using Headroom.Web.Audio;
@@ -23,6 +24,12 @@ public abstract class WebTestContext : BunitContext
         Services.AddSingleton<IProgressStore>(Progress);
         Services.AddSingleton<TrainingService>();
         Services.AddSingleton<ITrackLibrary>(Tracks);
+        Services.AddLocalization(options => options.ResourcesPath = "Resources");
+        Services.AddSingleton<Localization.LanguageService>();
+
+        // Tests read English texts unless a test switches the language itself (ADR-0014).
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
 
         // Keyboard shortcuts import their own module; its calls need no answers in tests.
         JSInterop.SetupModule("./js/shortcuts.js").Mode = JSRuntimeMode.Loose;
