@@ -22,6 +22,7 @@ public abstract class WebTestContext : BunitContext
         Services.AddSingleton<IExperimentCatalog, FileExperimentCatalog>();
         Services.AddSingleton<IProgressStore>(Progress);
         Services.AddSingleton<TrainingService>();
+        Services.AddSingleton<ITrackLibrary>(Tracks);
 
         // Keyboard shortcuts import their own module; its calls need no answers in tests.
         JSInterop.SetupModule("./js/shortcuts.js").Mode = JSRuntimeMode.Loose;
@@ -32,6 +33,8 @@ public abstract class WebTestContext : BunitContext
     protected FakeSettingsStore Store { get; } = new();
 
     protected FakeProgressStore Progress { get; } = new();
+
+    protected FakeTrackLibrary Tracks { get; } = new();
 
     /// <summary>Stores a listening setup, as if the user had done the setup before.</summary>
     protected void GivenListeningSetup(PlaybackDevice device = PlaybackDevice.Headphones, double levelDb = -9)

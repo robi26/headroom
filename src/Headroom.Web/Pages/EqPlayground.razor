@@ -2,10 +2,13 @@
 @inherits AudioPageBase
 @implements IPlotListener
 @inject IExperimentCatalog Experiments
+@inject ITrackLibrary Tracks
+@inject ISettingsStore Settings
 @using Headroom.Core.Eq
 @using Headroom.Core.Experiments
 @using Headroom.Core.Formatting
 @using Headroom.Core.Frequencies
+@using Headroom.Web.Storage
 
 <PageTitle>EQ playground · Headroom</PageTitle>
 
@@ -32,7 +35,7 @@
 <div class="layout">
     <div class="main">
         <div class="toolbar">
-            <button type="button" id="eq-play" class="btn primary play" disabled="@(!Ready || !Listening.IsConfigured)"
+            <button type="button" id="eq-play" class="btn primary play" disabled="@(!Ready || !Listening.IsConfigured || !HasSource)"
                     aria-label="@(Playing ? "Stop" : "Play")" @onclick="TogglePlayAsync">
                 @if (Playing)
                 {
@@ -46,6 +49,52 @@
             <SegmentedControl TValue="MonitorPath" Label="Monitor" Options="MonitorOptions" Value="_monitor" ValueChanged="SetMonitorAsync" />
             <LevelMeter />
         </div>
+
+        @if (_source == SourceKind.Clip)
+        {
+            <section class="card tracks" aria-labelledby="tracks-title">
+                <div class="tracks-head">
+                    <h2 id="tracks-title">Your tracks</h2>
+                    <label class="btn add-track" for="track-file" aria-disabled="@(_importing ? "true" : "false")">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                        Add a music file
+                        <input id="track-file" type="file" class="sr-only" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav"
+                               disabled="@_importing" @ref="_fileInput" @onchange="ImportTrackAsync" />
+                    </label>
+                </div>
+                @if (_importing)
+                {
+                    <p class="muted small" role="status">Reading and measuring the file…</p>
+                }
+                @if (_trackError is not null)
+                {
+                    <p class="error" role="alert">@_trackError</p>
+                }
+                @if (_tracks.Count == 0)
+                {
+                    <p class="muted">Add a song you know well: hearing an EQ on familiar music teaches more than any test signal.</p>
+                }
+                else
+                {
+                    <ul class="track-list" role="list">
+                        @foreach (var track in _tracks)
+                        {
+                            var t = track;
+                            <li>
+                                <button type="button" class="track" aria-pressed="@(t.Id == _trackId ? "true" : "false")" @onclick="() => SelectTrackAsync(t.Id)">
+                                    <span class="track-name">@t.Name</span>
+                                    <span class="mono muted small">@Duration(t.DurationSeconds)</span>
+                                </button>
+                                <button type="button" class="remove" aria-label="@($"Remove {t.Name}")" title="Remove from this browser" @onclick="() => RemoveTrackAsync(t.Id)">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+                <p class="muted small">Files stay in this browser; nothing is uploaded. Each track loops and plays at the same reference level as the pink noise.</p>
+            </section>
+        }
 
         <section class="card analyzer" aria-label="Spectrum and EQ curve">
             <div class="analyzer-head">
@@ -190,8 +239,10 @@
     private static readonly LogScale FrequencyScale = LogScale.AudibleFrequencies;
     private static readonly LogScale QScale = new(EqLimits.MinQ, EqLimits.MaxQ);
 
+    private const string SourceSettingKey = "explore-source";
+
     private static readonly IReadOnlyList<SegmentOption<SourceKind>> SourceOptions =
-        [new(SourceKind.PinkNoise, "Pink noise")];
+        [new(SourceKind.PinkNoise, "Pink noise"), new(SourceKind.Clip, "Your track")];
 
     private static readonly IReadOnlyList<SegmentOption<MonitorPath>> MonitorOptions =
         [new(MonitorPath.A, "A · Original"), new(MonitorPath.B, "B · With EQ")];
@@ -222,6 +273,17 @@
     private int _step;
     private bool _loaded;
     private string? _experimentError;
+    private IReadOnlyList<TrackInfo> _tracks = [];
+    private Guid? _trackId;
+    private bool _importing;
+    private string? _trackError;
+    private ElementReference _fileInput;
+
+    /// <summary>Source choice kept between visits.</summary>
+    private sealed record SourceSetting(SourceKind Kind, Guid? TrackId);
+
+    /// <summary>False while "Your track" is chosen but there is no track yet.</summary>
+    private bool HasSource => _source != SourceKind.Clip || _trackId is not null;
 
     private ProcessorSpec Selected => _bands[_selected];
 
@@ -255,13 +317,14 @@
             }
         }
 
+        await LoadTracksAsync(restoreSource: _experiment is null && BellFrequencyHz is null);
         _loaded = true;
         await base.OnInitializedAsync();
     }
 
     protected override async Task ConfigureEngineAsync()
     {
-        await Engine.SetSourceAsync(SourceSpec.PinkNoise);
+        await Engine.SetSourceAsync(await SourceSpecAsync());
         await Engine.SetMonitorAsync(_monitor);
         await Engine.SetChainAsync(_bands);
     }
@@ -351,8 +414,113 @@
     private Task SetSourceAsync(SourceKind kind) => RunAsync(async () =>
     {
         _source = kind;
-        await Engine.SetSourceAsync(SourceSpec.PinkNoise);
+        _trackError = null;
+        if (kind == SourceKind.Clip && _trackId is null && _tracks.Count > 0)
+        {
+            _trackId = _tracks[0].Id;
+        }
+
+        await ApplySourceAsync();
     });
+
+    // ------------------------------------------------------------ own tracks (ADR-0006)
+
+    private async Task LoadTracksAsync(bool restoreSource)
+    {
+        try
+        {
+            _tracks = await Tracks.ListAsync();
+            var saved = restoreSource ? await Settings.GetAsync<SourceSetting>(SourceSettingKey) : null;
+            if (saved is { Kind: SourceKind.Clip })
+            {
+                _source = SourceKind.Clip;
+                _trackId = _tracks.Any(t => t.Id == saved.TrackId) ? saved.TrackId : _tracks.FirstOrDefault()?.Id;
+            }
+        }
+        catch (JSException ex)
+        {
+            _tracks = [];
+            _trackError = $"Your tracks could not be loaded: {ex.Message}";
+        }
+    }
+
+    /// <summary>Pink noise, or the chosen track at its level correction. Falls back to pink noise if the track is gone.</summary>
+    private async Task<SourceSpec> SourceSpecAsync()
+    {
+        if (_source != SourceKind.Clip || _tracks.FirstOrDefault(t => t.Id == _trackId) is not { } track)
+        {
+            return SourceSpec.PinkNoise;
+        }
+
+        return await Tracks.GetUrlAsync(track.Id) is { } url ? SourceSpec.Clip(url, track.GainDb) : SourceSpec.PinkNoise;
+    }
+
+    /// <summary>Sends the chosen source to the engine and remembers it. Without a track there is nothing to play.</summary>
+    private async Task ApplySourceAsync()
+    {
+        if (!HasSource && Playing)
+        {
+            await StopNowAsync();
+        }
+
+        await Engine.SetSourceAsync(await SourceSpecAsync());
+        try
+        {
+            await Settings.SetAsync(SourceSettingKey, new SourceSetting(_source, _trackId));
+        }
+        catch (JSException)
+        {
+            // Not remembering the choice is no reason to stop the music.
+        }
+    }
+
+    private Task SelectTrackAsync(Guid id) => RunAsync(async () =>
+    {
+        _trackId = id;
+        _trackError = null;
+        await ApplySourceAsync();
+    });
+
+    private async Task ImportTrackAsync()
+    {
+        _importing = true;
+        _trackError = null;
+        try
+        {
+            var track = await Tracks.ImportAsync(_fileInput);
+            _tracks = [track, .. _tracks.Where(t => t.Id != track.Id)];
+            await SelectTrackAsync(track.Id);
+        }
+        catch (TrackImportException ex)
+        {
+            _trackError = ex.Message;
+        }
+        catch (JSException ex)
+        {
+            _trackError = $"The file could not be stored in this browser: {ex.Message}";
+        }
+        finally
+        {
+            _importing = false;
+        }
+    }
+
+    private Task RemoveTrackAsync(Guid id) => RunAsync(async () =>
+    {
+        await Tracks.DeleteAsync(id);
+        _tracks = [.. _tracks.Where(t => t.Id != id)];
+        if (_trackId == id)
+        {
+            _trackId = _tracks.FirstOrDefault()?.Id;
+            await ApplySourceAsync();
+        }
+    });
+
+    private static string Duration(double seconds)
+    {
+        var time = TimeSpan.FromSeconds(Math.Round(seconds));
+        return time.TotalHours >= 1 ? time.ToString(@"h\:mm\:ss", System.Globalization.CultureInfo.InvariantCulture) : time.ToString(@"m\:ss", System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     private void SetSmoothing(ChangeEventArgs e)
     {

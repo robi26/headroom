@@ -18,6 +18,7 @@ builder.Services.AddScoped<ISettingsStore, JsSettingsStore>();
 builder.Services.AddScoped<ListeningSetupService>();
 builder.Services.AddScoped<IExperimentCatalog, HttpExperimentCatalog>();
 builder.Services.AddScoped<IProgressStore, JsProgressStore>();
+builder.Services.AddScoped<ITrackLibrary, JsTrackLibrary>();
 builder.Services.AddScoped<TrainingService>();
 
 await builder.Build().RunAsync();

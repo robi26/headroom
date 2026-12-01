@@ -133,6 +133,7 @@ export class AudioEngine {
     if (next.kind === 'clip') {
       if (!next.url) throw new Error('A clip source needs a url.');
       if (this.ctx) await this.loadClip(this.ctx, next.url);
+      this.forgetClipsExcept(next.url);
     }
     this.sourceSpec = next;
     if (this.voice) {
@@ -400,6 +401,18 @@ export class AudioEngine {
       this.clipLoads.set(url, load);
     }
     return load;
+  }
+
+  /**
+   * Decoded audio is large (a stereo minute at 48 kHz is about 23 MB), so only the clip in use is
+   * kept. A voice still fading out holds its own reference to its buffer.
+   */
+  private forgetClipsExcept(url: string): void {
+    for (const key of [...this.clipLoads.keys()]) {
+      if (key === url) continue;
+      this.clipLoads.delete(key);
+      this.clips.delete(key);
+    }
   }
 
   private loadedClip(url: string): AudioBuffer {

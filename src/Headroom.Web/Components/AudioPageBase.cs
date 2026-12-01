@@ -71,6 +71,9 @@ public abstract class AudioPageBase : ComponentBase, IAsyncDisposable
 
     protected Task StopAsync() => RunAsync(StopCoreAsync);
 
+    /// <summary>Stops playback from inside a command already running through <see cref="RunAsync"/> (queuing it would wait for itself).</summary>
+    protected Task StopNowAsync() => StopCoreAsync();
+
     private async Task PlayCoreAsync()
     {
         if (Playing)

@@ -229,6 +229,18 @@ describe('AudioEngine graph and controls', () => {
     expect(source.voiceGain.gain.events.at(-1)).toMatchObject({ value: Math.pow(10, -3 / 20) });
   });
 
+  it('keeps only the clip in use decoded', async () => {
+    await engine.start();
+    await engine.setSource({ kind: 'clip', frequencyHz: 0, url: 'a.opus' });
+    await engine.setSource({ kind: 'clip', frequencyHz: 0, url: 'b.opus' });
+    await engine.setSource({ kind: 'pink', frequencyHz: 0 });
+    await engine.setSource({ kind: 'clip', frequencyHz: 0, url: 'b.opus' });
+    await engine.setSource({ kind: 'clip', frequencyHz: 0, url: 'a.opus' });
+
+    // b stays decoded across pink noise; a was dropped for b and is decoded again.
+    expect(loads).toEqual(['a.opus', 'b.opus', 'a.opus']);
+  });
+
   it('retries a clip whose load failed', async () => {
     let attempts = 0;
     engine = new AudioEngine({

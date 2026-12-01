@@ -1,10 +1,11 @@
 // Local-first storage in IndexedDB (ADR-0004). Built as its own module (js/storage.js),
 // used by Headroom.Web through JS interop.
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { trackLevelCorrectionDb } from './trackLevel';
 
 const DB_NAME = 'headroom';
 /** Bump with a migration in upgrade() whenever the stores change. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** Common fields of synced records (ADR-0004). The rest is owned by Headroom.Core.Training. */
 export interface StoredRecord {
@@ -18,12 +19,35 @@ export interface ResultRecord extends StoredRecord {
   sessionId: string;
 }
 
+/** A user's own track, as .NET sees it (ADR-0006): everything but the audio itself. */
+export interface TrackInfo {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  durationSeconds: number;
+  /** Level correction to the pink-noise reference (ADR-0008). */
+  gainDb: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface StoredTrack extends TrackInfo {
+  /** The original file, never uploaded anywhere (ADR-0004). */
+  blob: Blob;
+}
+
+/** Larger files take long to decode and a lot of memory once decoded (about 23 MB per stereo minute). */
+export const MAX_TRACK_BYTES = 200 * 1024 * 1024;
+
 interface HeadroomDb extends DBSchema {
   settings: { key: string; value: unknown };
   /** Training sessions; totals are updated after every answer. */
   sessions: { key: string; value: StoredRecord; indexes: { createdAt: string } };
   /** One record per answered question; append-only. */
   results: { key: string; value: ResultRecord; indexes: { sessionId: string; createdAt: string } };
+  /** The user's own tracks with their audio. */
+  tracks: { key: string; value: StoredTrack; indexes: { createdAt: string } };
 }
 
 let db: Promise<IDBPDatabase<HeadroomDb>> | null = null;
@@ -38,6 +62,7 @@ function open(): Promise<IDBPDatabase<HeadroomDb>> {
         results.createIndex('sessionId', 'sessionId');
         results.createIndex('createdAt', 'createdAt');
       }
+      if (oldVersion < 3) database.createObjectStore('tracks', { keyPath: 'id' }).createIndex('createdAt', 'createdAt');
     },
     // Another tab still has the old version open: let it go, so the upgrade there is not blocked forever.
     blocking() {
@@ -91,3 +116,68 @@ export async function getSessionResults(sessionId: string): Promise<ResultRecord
   return results.sort((a, b) => Number(a['questionIndex']) - Number(b['questionIndex']));
 }
 
+/**
+ * Imports the file chosen in a file input as a track. It is decoded once here, to reject files the
+ * browser can't play and to measure its level; then the original file is stored as it is.
+ */
+export async function importTrack(input: HTMLInputElement, id: string): Promise<TrackInfo> {
+  const file = input.files?.[0];
+  input.value = ''; // choosing the same file again fires a new change event
+  if (!file) throw new Error('No file was chosen.');
+  if (file.size > MAX_TRACK_BYTES) throw new Error(`The file is larger than ${MAX_TRACK_BYTES / 1024 / 1024} MB.`);
+
+  let audio: AudioBuffer;
+  try {
+    audio = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await file.arrayBuffer());
+  } catch {
+    throw new Error(`This browser can't play "${file.name}". Try MP3, AAC/M4A, Ogg/Opus, FLAC or WAV.`);
+  }
+  const channels = Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i));
+  const gainDb = trackLevelCorrectionDb(channels);
+  if (gainDb === null) throw new Error(`"${file.name}" is silent.`);
+
+  const now = new Date().toISOString();
+  const track: StoredTrack = {
+    id,
+    name: file.name.replace(/\.[^.]+$/, ''),
+    type: file.type,
+    size: file.size,
+    durationSeconds: Math.round(audio.duration * 10) / 10,
+    gainDb,
+    createdAt: now,
+    updatedAt: now,
+    blob: file,
+  };
+  await (await open()).add('tracks', track);
+  return info(track);
+}
+
+/** All tracks, newest first, without their audio. */
+export async function listTracks(): Promise<TrackInfo[]> {
+  const tracks = await (await open()).getAllFromIndex('tracks', 'createdAt');
+  return tracks.reverse().map(info);
+}
+
+const trackUrls = new Map<string, string>();
+
+/** A URL the engine can load the track from (an object URL, valid until the page is reloaded). Null if the track is gone. */
+export async function getTrackUrl(id: string): Promise<string | null> {
+  const cached = trackUrls.get(id);
+  if (cached) return cached;
+  const track = await (await open()).get('tracks', id);
+  if (!track) return null;
+  const url = URL.createObjectURL(track.blob);
+  trackUrls.set(id, url);
+  return url;
+}
+
+export async function deleteTrack(id: string): Promise<void> {
+  await (await open()).delete('tracks', id);
+  const url = trackUrls.get(id);
+  if (url) URL.revokeObjectURL(url);
+  trackUrls.delete(id);
+}
+
+function info({ blob: _blob, ...track }: StoredTrack): TrackInfo {
+  return track;
+}
