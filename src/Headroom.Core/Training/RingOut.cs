@@ -5,8 +5,9 @@ using Headroom.Core.Frequencies;
 namespace Headroom.Core.Training;
 
 /// <summary>
-/// A level of the ring-out exercise (ADR-0013): a feedback-like ring builds up on the program; pull
-/// it with a narrow notch as fast as you can, as at FOH or on a wedge.
+/// A level of the ring-out exercise (ADR-0013): a feedback-like ring builds up on the program. As at a
+/// console, you set the notch's frequency with its gain at 0 dB, then cut: only the frequency you
+/// commit to counts, so sweeping across the spectrum doesn't find the ring.
 /// </summary>
 /// <param name="Number">1-based level number.</param>
 /// <param name="Summary">Short description.</param>
@@ -14,23 +15,35 @@ namespace Headroom.Core.Training;
 /// <param name="HighHz">Highest ring frequency.</param>
 /// <param name="StartDb">Level of the ring when it starts, in dBFS (pink noise is at -18 dBFS RMS).</param>
 /// <param name="GrowDbPerSecond">How fast the ring grows until it is pulled.</param>
-public sealed record RingOutLevel(int Number, string Summary, double LowHz, double HighHz, double StartDb, double GrowDbPerSecond)
+/// <param name="ToleranceOctaves">A cut this close to the ring pulls it.</param>
+/// <param name="NotchQ">Q of the notch, as wide as the tolerance, so a hit also looks like one.</param>
+public sealed record RingOutLevel(
+    int Number,
+    string Summary,
+    double LowHz,
+    double HighHz,
+    double StartDb,
+    double GrowDbPerSecond,
+    double ToleranceOctaves,
+    double NotchQ)
 {
     public const int QuestionCount = 5;
 
     /// <summary>The loudest a ring gets; the safety limiter stays in place above it (ADR-0008).</summary>
     public const double MaxDb = -9;
 
-    /// <summary>The notch every question starts with: a narrow console bell cut.</summary>
+    /// <summary>The gain of a cut.</summary>
     public const double NotchGainDb = -12;
 
-    public const double NotchQ = 8;
-
-    /// <summary>The ring stops once the notch cuts it by at least this much (the loop gain falls below 1).</summary>
-    public const double PullDb = 6;
+    /// <summary>Cuts that miss before the ring counts as missed.</summary>
+    public const int MaxMisses = 3;
 
     /// <summary>A ring not pulled by then counts as missed.</summary>
-    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(25);
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>True when a cut at <paramref name="notchHz"/> is close enough to pull a ring at <paramref name="ringHz"/>.</summary>
+    public bool Hits(double notchHz, double ringHz) =>
+        FrequencyMath.OctaveDistance(notchHz, ringHz) <= ToleranceOctaves + 1e-9;
 }
 
 /// <summary>Ring-out levels. Tuning (ADR-0007).</summary>
@@ -38,9 +51,10 @@ public static class RingOutCatalog
 {
     public static IReadOnlyList<RingOutLevel> Levels { get; } =
     [
-        new(1, "Clear ring · 250 Hz–4 kHz", 250, 4000, StartDb: -30, GrowDbPerSecond: 2),
-        new(2, "Quiet start · 250 Hz–4 kHz", 250, 4000, StartDb: -42, GrowDbPerSecond: 1.5),
-        new(3, "Quiet start · 125 Hz–8 kHz", 125, 8000, StartDb: -42, GrowDbPerSecond: 1.5),
+        new(1, "Clear ring · 250 Hz–4 kHz · ±1/3 oct", 250, 4000, StartDb: -30, GrowDbPerSecond: 2, ToleranceOctaves: 1.0 / 3, NotchQ: 2.87),
+        new(2, "Clear ring · 250 Hz–4 kHz · ±1/6 oct", 250, 4000, StartDb: -30, GrowDbPerSecond: 2, ToleranceOctaves: 1.0 / 6, NotchQ: 4.32),
+        new(3, "Quiet start · 125 Hz–8 kHz · ±1/6 oct", 125, 8000, StartDb: -42, GrowDbPerSecond: 1.5, ToleranceOctaves: 1.0 / 6, NotchQ: 4.32),
+        new(4, "Quiet start · 125 Hz–8 kHz · ±1/12 oct", 125, 8000, StartDb: -42, GrowDbPerSecond: 1.5, ToleranceOctaves: 1.0 / 12, NotchQ: 8.65),
     ];
 
     public static RingOutLevel Level(int number) => Levels.FirstOrDefault(l => l.Number == number) ?? Levels[0];
@@ -51,40 +65,58 @@ public static class RingOutCatalog
 /// <summary>One ring: where it rings, when it starts after Play, and where the notch starts.</summary>
 public sealed record RingQuestion(int Index, double FrequencyHz, double DelaySeconds, ProcessorSpec NotchStart);
 
+/// <summary>What a cut did.</summary>
+public enum RingCut
+{
+    /// <summary>On the ring: it dies away, the question is answered.</summary>
+    Hit,
+
+    /// <summary>Off the ring: the cut is undone and the ring keeps growing.</summary>
+    Miss,
+
+    /// <summary>The last allowed miss: the ring counts as missed, the question is answered.</summary>
+    Out,
+}
+
 /// <summary>How a ring was handled.</summary>
-/// <param name="Pulled">The notch stopped the ring before the timeout.</param>
-/// <param name="Seconds">Time from the ring's start to the pull; null when missed.</param>
-/// <param name="OctavesOff">Notch centre minus ring frequency in octaves, when the question ended.</param>
-public sealed record RingOutScore(bool Pulled, double? Seconds, double OctavesOff, int Points, int MaxPoints)
+/// <param name="Pulled">A cut hit the ring before the timeout.</param>
+/// <param name="Seconds">Time from the ring's start to the hit; null when missed.</param>
+/// <param name="OctavesOff">Last cut (or the notch, if never cut) minus the ring, in octaves.</param>
+/// <param name="Misses">Cuts that missed.</param>
+public sealed record RingOutScore(bool Pulled, double? Seconds, double OctavesOff, int Misses, int Points, int MaxPoints)
 {
     public const int Max = 10;
 
     /// <summary>Full points within this time; one point less for every <see cref="SecondsPerPoint"/> after it.</summary>
-    public const double FullPointsSeconds = 4;
+    public const double FullPointsSeconds = 5;
 
     public const double SecondsPerPoint = 2;
 
+    /// <summary>Each cut that missed costs this much.</summary>
+    public const int MissPenalty = 3;
+
     /// <summary>A ring that was pulled is always worth something.</summary>
-    public const int MinPulledPoints = 3;
+    public const int MinPulledPoints = 1;
 
     public Verdict Verdict => Points >= 8 ? Verdict.Correct : Points >= 5 ? Verdict.Close : Verdict.Wrong;
 
-    public static RingOutScore For(bool pulled, double? seconds, double octavesOff)
+    public static RingOutScore For(bool pulled, double? seconds, double octavesOff, int misses)
     {
         if (!pulled || seconds is not { } s)
         {
-            return new RingOutScore(false, null, octavesOff, 0, Max);
+            return new RingOutScore(false, null, octavesOff, misses, 0, Max);
         }
 
-        var lost = Math.Max(0, Math.Ceiling((s - FullPointsSeconds) / SecondsPerPoint));
+        var lost = Math.Max(0, Math.Ceiling((s - FullPointsSeconds) / SecondsPerPoint)) + (misses * MissPenalty);
         var points = (int)Math.Max(MinPulledPoints, Max - lost);
-        return new RingOutScore(true, s, octavesOff, points, Max);
+        return new RingOutScore(true, s, octavesOff, misses, points, Max);
     }
 }
 
 /// <summary>A session of rings to pull (ADR-0013). Questions are drawn up front from the seed.</summary>
 public sealed class RingOutSession : ISessionProgress
 {
+    private readonly List<double>[] _cuts;
     private readonly ProcessorSpec?[] _notches;
     private readonly RingOutScore?[] _scores;
 
@@ -93,6 +125,7 @@ public sealed class RingOutSession : ISessionProgress
         Level = level;
         Seed = seed;
         Questions = questions;
+        _cuts = [.. questions.Select(_ => new List<double>())];
         _notches = new ProcessorSpec?[questions.Count];
         _scores = new RingOutScore?[questions.Count];
     }
@@ -123,9 +156,16 @@ public sealed class RingOutSession : ISessionProgress
 
     public int AnsweredCount => _scores.Count(s => s is not null);
 
+    /// <summary>Where the notch ended (at the cut's gain if it hit, otherwise at 0 dB).</summary>
     public ProcessorSpec? NotchAt(int index) => _notches[index];
 
+    /// <summary>The frequencies cut for a question, in order; the last one hit if the ring was pulled.</summary>
+    public IReadOnlyList<double> CutsAt(int index) => _cuts[index];
+
     public RingOutScore? ScoreAt(int index) => _scores[index];
+
+    /// <summary>Cuts left for the current question.</summary>
+    public int CutsLeft => IsFinished ? 0 : RingOutLevel.MaxMisses - MissesAt(CurrentIndex);
 
     /// <param name="level">Level to train.</param>
     /// <param name="lowestUsableHz">Lowest band the playback device reproduces (ADR-0008).</param>
@@ -152,33 +192,54 @@ public sealed class RingOutSession : ISessionProgress
 
             previous = hz;
             var delay = Math.Round(1.5 + (random.NextDouble() * 2), 1);
-            questions.Add(new RingQuestion(i, hz, delay, NotchStart(hz, random)));
+            questions.Add(new RingQuestion(i, hz, delay, NotchStart(level, hz, random)));
         }
 
         return new RingOutSession(level, seed, questions);
     }
 
-    /// <summary>How much <paramref name="notch"/> cuts at <paramref name="ringHz"/>, in dB (positive = cut).</summary>
-    public static double CutDb(ProcessorSpec notch, double ringHz) =>
-        -EqCurve.ResponseDb([notch], ringHz);
-
-    /// <summary>True when <paramref name="notch"/> cuts the ring enough to stop it.</summary>
-    public static bool Pulls(ProcessorSpec notch, double ringHz) => CutDb(notch, ringHz) >= RingOutLevel.PullDb;
-
-    /// <summary>Ends the current question: pulled after <paramref name="seconds"/>, or missed when null.</summary>
-    public RingOutScore Answer(ProcessorSpec notch, double? seconds)
+    /// <summary>
+    /// Commits a cut at <paramref name="notchHz"/>. <paramref name="seconds"/> is the time since the ring
+    /// started; a cut before it started (null) can't hit anything and counts as a miss.
+    /// </summary>
+    public RingCut Cut(double notchHz, double? seconds)
     {
-        ArgumentNullException.ThrowIfNull(notch);
+        var index = CurrentIndex;
+        if (_scores[index] is not null)
+        {
+            throw new InvalidOperationException("This ring is already answered.");
+        }
+
+        var ring = Current.FrequencyHz;
+        _cuts[index].Add(notchHz);
+        if (seconds is { } s && Level.Hits(notchHz, ring))
+        {
+            _notches[index] = Notch(Level, notchHz, RingOutLevel.NotchGainDb);
+            // Every cut before this one missed.
+            _scores[index] = RingOutScore.For(pulled: true, s, Math.Log2(notchHz / ring), _cuts[index].Count - 1);
+            return RingCut.Hit;
+        }
+
+        if (MissesAt(index) < RingOutLevel.MaxMisses)
+        {
+            return RingCut.Miss;
+        }
+
+        Miss(notchHz);
+        return RingCut.Out;
+    }
+
+    /// <summary>Ends the current ring as missed: given up, or nobody pulled it in time.</summary>
+    public RingOutScore Miss(double notchHz)
+    {
         var index = CurrentIndex;
         if (_scores[index] is { } existing)
         {
             return existing;
         }
 
-        var ring = Current.FrequencyHz;
-        var pulled = seconds is not null && Pulls(notch, ring);
-        var score = RingOutScore.For(pulled, pulled ? seconds : null, Math.Log2(notch.FrequencyHz / ring));
-        _notches[index] = notch;
+        _notches[index] = Notch(Level, notchHz, 0);
+        var score = RingOutScore.For(pulled: false, null, Math.Log2(notchHz / Current.FrequencyHz), MissesAt(index));
         _scores[index] = score;
         return score;
     }
@@ -194,7 +255,20 @@ public sealed class RingOutSession : ISessionProgress
         return !IsFinished;
     }
 
-    /// <summary>The notch starts at a random frequency at least two octaves from the ring, so where it starts says nothing about the ring.</summary>
-    private static ProcessorSpec NotchStart(double ringHz, SeededRandom random) =>
-        new(FilterKind.Peaking, FrequencyDraw.LogUniformAvoiding(random, 60, 12000, [ringHz], 2), RingOutLevel.NotchGainDb, RingOutLevel.NotchQ);
+    /// <summary>The level's notch at <paramref name="hz"/>, at <paramref name="gainDb"/> (0 while choosing).</summary>
+    public static ProcessorSpec Notch(RingOutLevel level, double hz, double gainDb)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        return new ProcessorSpec(FilterKind.Peaking, hz, gainDb, level.NotchQ);
+    }
+
+    private int MissesAt(int index)
+    {
+        var cuts = _cuts[index].Count;
+        return _scores[index] is { Pulled: true } ? cuts - 1 : cuts;
+    }
+
+    /// <summary>The notch starts at 0 dB at a random frequency at least two octaves from the ring, so where it starts says nothing about the ring.</summary>
+    private static ProcessorSpec NotchStart(RingOutLevel level, double ringHz, SeededRandom random) =>
+        Notch(level, FrequencyDraw.LogUniformAvoiding(random, 60, 12000, [ringHz], 2), 0);
 }

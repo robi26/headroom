@@ -6,8 +6,6 @@ namespace Headroom.Core.Tests;
 
 public class FohExerciseTests
 {
-    private static ProcessorSpec Notch(double hz) => new(FilterKind.Peaking, hz, RingOutLevel.NotchGainDb, RingOutLevel.NotchQ);
-
     // ------------------------------------------------------------ high-pass filters
 
     [Theory]
@@ -45,7 +43,7 @@ public class FohExerciseTests
             Assert.InRange(q.DelaySeconds, 1.5, 3.5);
             Assert.True(FrequencyMath.OctaveDistance(q.FrequencyHz, q.NotchStart.FrequencyHz) >= 2);
             Assert.InRange(q.NotchStart.FrequencyHz, 60, 12000);
-            Assert.Equal((RingOutLevel.NotchGainDb, RingOutLevel.NotchQ), (q.NotchStart.GainDb, q.NotchStart.Q));
+            Assert.Equal((0.0, level.NotchQ), (q.NotchStart.GainDb, q.NotchStart.Q));
         });
         Assert.All(session.Questions.Zip(session.Questions.Skip(1)), p => Assert.True(FrequencyMath.OctaveDistance(p.First.FrequencyHz, p.Second.FrequencyHz) >= 1));
         Assert.Equal(session.Questions, RingOutSession.Create(level, 31.5, seed: 4, questionCount: 60).Questions);
@@ -71,40 +69,82 @@ public class FohExerciseTests
     }
 
     [Theory]
-    [InlineData(1.0, true)]
-    [InlineData(1.04, true)]
-    [InlineData(1.1, false)]
-    [InlineData(1.5, false)]
-    public void A_notch_pulls_the_ring_only_close_to_it(double ratio, bool pulls)
+    [InlineData(1, 1.25, true)]
+    [InlineData(1, 1.3, false)]
+    [InlineData(2, 1.12, true)]
+    [InlineData(2, 1.2, false)]
+    [InlineData(4, 1.05, true)]
+    [InlineData(4, 1.07, false)]
+    public void The_tolerance_narrows_with_the_level(int level, double ratio, bool hits)
     {
-        Assert.Equal(pulls, RingOutSession.Pulls(Notch(1000 * ratio), 1000));
+        Assert.Equal(hits, RingOutCatalog.Level(level).Hits(1000 * ratio, 1000));
+        Assert.Equal(hits, RingOutCatalog.Level(level).Hits(1000 / ratio, 1000));
     }
 
     [Theory]
-    [InlineData(3.0, 10)]
-    [InlineData(4.0, 10)]
-    [InlineData(5.0, 9)]
-    [InlineData(8.0, 8)]
-    [InlineData(30.0, 3)]
-    public void Pulling_fast_scores_more(double seconds, int points)
+    [InlineData(3.0, 0, 10)]
+    [InlineData(5.0, 0, 10)]
+    [InlineData(6.0, 0, 9)]
+    [InlineData(9.0, 0, 8)]
+    [InlineData(3.0, 1, 7)]
+    [InlineData(3.0, 2, 4)]
+    [InlineData(30.0, 2, 1)]
+    public void Pulling_fast_and_without_misses_scores_more(double seconds, int misses, int points)
     {
-        Assert.Equal(points, RingOutScore.For(pulled: true, seconds, 0).Points);
+        Assert.Equal(points, RingOutScore.For(pulled: true, seconds, 0, misses).Points);
     }
 
     [Fact]
-    public void A_missed_ring_scores_nothing_and_a_notch_off_the_ring_does_not_count_as_pulled()
+    public void Only_a_committed_cut_on_the_ring_pulls_it_and_misses_cost_points()
     {
         var session = RingOutSession.Create(RingOutCatalog.Level(1), 31.5, seed: 2, questionCount: 2);
         var ring = session.Current.FrequencyHz;
 
-        var missed = session.Answer(Notch(ring * 2), seconds: 5);
-        Assert.Equal((false, 0, Verdict.Wrong), (missed.Pulled, missed.Points, missed.Verdict));
-        Assert.Equal(1, missed.OctavesOff, 6);
+        Assert.Equal(RingCut.Miss, session.Cut(ring * 2, seconds: 1));
+        Assert.Equal(RingOutLevel.MaxMisses - 1, session.CutsLeft);
+        Assert.False(session.IsCurrentAnswered);
+        Assert.Equal(RingCut.Hit, session.Cut(ring * 1.1, seconds: 3));
 
-        session.Next();
-        var pulled = session.Answer(Notch(session.Current.FrequencyHz), seconds: 2.5);
-        Assert.Equal((true, 10, Verdict.Correct), (pulled.Pulled, pulled.Points, pulled.Verdict));
-        Assert.Equal((10, 20), (session.Points, session.MaxPoints));
+        var score = session.ScoreAt(0)!;
+        Assert.Equal((true, 1, 7, Verdict.Close), (score.Pulled, score.Misses, score.Points, score.Verdict));
+        Assert.Equal([ring * 2, ring * 1.1], session.CutsAt(0));
+        Assert.Equal(RingOutLevel.NotchGainDb, session.NotchAt(0)!.GainDb);
+        Assert.Throws<InvalidOperationException>(() => session.Cut(ring, 4));
+    }
+
+    [Fact]
+    public void A_cut_before_the_ring_started_is_a_miss_even_on_the_right_frequency()
+    {
+        var session = RingOutSession.Create(RingOutCatalog.Level(1), 31.5, seed: 3, questionCount: 1);
+
+        Assert.Equal(RingCut.Miss, session.Cut(session.Current.FrequencyHz, seconds: null));
+    }
+
+    [Fact]
+    public void After_the_last_miss_the_ring_counts_as_missed()
+    {
+        var session = RingOutSession.Create(RingOutCatalog.Level(1), 31.5, seed: 5, questionCount: 1);
+        var far = session.Current.FrequencyHz * 3;
+
+        Assert.Equal(RingCut.Miss, session.Cut(far, 1));
+        Assert.Equal(RingCut.Miss, session.Cut(far, 2));
+        Assert.Equal(RingCut.Out, session.Cut(far, 3));
+
+        var score = session.ScoreAt(0)!;
+        Assert.Equal((false, 3, 0, Verdict.Wrong), (score.Pulled, score.Misses, score.Points, score.Verdict));
+        Assert.Equal(0, session.NotchAt(0)!.GainDb);
+    }
+
+    [Fact]
+    public void Giving_up_scores_nothing_and_keeps_the_cuts_made()
+    {
+        var session = RingOutSession.Create(RingOutCatalog.Level(2), 31.5, seed: 6, questionCount: 1);
+        session.Cut(session.Current.FrequencyHz * 2, 1);
+
+        var score = session.Miss(session.Current.FrequencyHz * 1.5);
+
+        Assert.Equal((false, 1, 0), (score.Pulled, score.Misses, score.Points));
+        Assert.Same(score, session.Miss(1000));
     }
 
     // ------------------------------------------------------------ high-pass exercise

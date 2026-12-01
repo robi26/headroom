@@ -120,10 +120,11 @@ else
                     <caption class="label">@L["Exercise.Points"]</caption>
                     <tbody>
                         <tr><td>@L["Ring.Time"]</td><td class="num">@(score.Seconds is { } t ? Seconds(t) : "–")</td></tr>
+                        <tr><td>@L["Ring.MissedCutsRow", score.Misses]</td><td class="num">@(score.Misses == 0 ? "0" : $"−{score.Misses * RingOutScore.MissPenalty}")</td></tr>
                         <tr class="total"><td>@L["Ring.ThisRing"]</td><td class="num">+@score.Points / @score.MaxPoints</td></tr>
                     </tbody>
                 </table>
-                <p class="muted small points-note">@L["Ring.PointsNote", Seconds(RingOutScore.FullPointsSeconds), Seconds(RingOutScore.SecondsPerPoint), RingOutLevel.PullDb.ToString(CultureInfo.InvariantCulture)]</p>
+                <p class="muted small points-note">@L["Ring.PointsNote", Seconds(RingOutScore.FullPointsSeconds), Seconds(RingOutScore.SecondsPerPoint), RingOutScore.MissPenalty, RingOutLevel.MaxMisses, L.OctaveDistance(level.ToleranceOctaves)]</p>
             </section>
         }
 
@@ -155,7 +156,7 @@ else
                     {
                         <span><i class="swatch-b"></i>@L["Common.Spectrum"]</span>
                     }
-                    <span><i class="swatch-curve"></i>@L["Ring.NotchLegend", AudioFormat.Db(RingOutLevel.NotchGainDb), AudioFormat.Q(RingOutLevel.NotchQ)]</span>
+                    <span><i class="swatch-curve"></i>@L["Ring.NotchLegend", AudioFormat.Db(RingOutLevel.NotchGainDb), AudioFormat.Q(level.NotchQ)]</span>
                 </div>
                 @if (!answered)
                 {
@@ -169,6 +170,10 @@ else
                     <div class="field-head"><label class="label" for="notch-freq">@L["Ring.NotchFrequency"]</label><span class="mono">@AudioFormat.Hz(_notch.FrequencyHz)</span></div>
                     <input id="notch-freq" type="range" min="0" max="1000" step="1" value="@FrequencyPosition"
                            aria-valuetext="@AudioFormat.Hz(_notch.FrequencyHz)" @oninput="OnFrequencyInput" />
+                </div>
+                <div class="toolbar cut-row">
+                    <button type="button" id="cut" class="btn primary" disabled="@(!Playing || _checking)" @onclick="CutAsync">@L["Ring.Cut", AudioFormat.Hz(_notch.FrequencyHz)]</button>
+                    <span class="@(_cutMessage is null ? "muted" : "near")" role="status" aria-live="polite">@(_cutMessage ?? L["Ring.CutsLeft", _session.CutsLeft].Value)</span>
                 </div>
                 <p class="hidden-note">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3l18 18"></path><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5.5 0 9 5.5 9.5 7a13 13 0 0 1-2.6 3.6"></path><path d="M6.6 6.6C4.4 8 3 10.4 2.5 12c.5 1.5 4 7 9.5 7a9.6 9.6 0 0 0 5.4-1.6"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
@@ -222,7 +227,11 @@ else
     [SupplyParameterFromQuery(Name = "level")] public int? Level { get; set; }
 
     private RingOutSession? _session;
-    private ProcessorSpec _notch = new(FilterKind.Peaking, 1000, RingOutLevel.NotchGainDb, RingOutLevel.NotchQ);
+    /// <summary>The notch while choosing: at 0 dB, so moving it does nothing to the ring until it is cut.</summary>
+    private ProcessorSpec _notch = new(FilterKind.Peaking, 1000, 0, 2.87);
+
+    /// <summary>What the last cut did, while the question is open; null before the first cut.</summary>
+    private string? _cutMessage;
     private PlotOptions _plotOptions = PlotOptions.Spectrum;
     private SpectrumPlot? _plot;
     private SourceSpec _source = SourceSpec.PinkNoise;
@@ -330,11 +339,18 @@ else
         _ringOnset = null;
         _ringStarted = false;
         _replay = Replay.None;
+        _cutMessage = null;
         if (session.IsCurrentAnswered)
         {
             _notch = session.NotchAt(session.CurrentIndex)!;
+            var score = session.ScoreAt(session.CurrentIndex)!;
+            var cuts = session.CutsAt(session.CurrentIndex);
+            var missed = score.Pulled ? cuts.Take(cuts.Count - 1) : cuts;
             _plotOptions = new PlotOptions(Editable: false, ShowCurve: true, ShowA: false, ShowB: true, ShowBands: false, FromSettings: true,
-                Markers: [new PlotMarker(question.FrequencyHz, L["Marker.Ring", AudioFormat.Hz(question.FrequencyHz)], MarkerTone.Bad, Dashed: true)]);
+                Markers: [
+                    new PlotMarker(question.FrequencyHz, L["Marker.Ring", AudioFormat.Hz(question.FrequencyHz)], score.Pulled ? MarkerTone.Good : MarkerTone.Bad),
+                    .. missed.Distinct().Select(hz => new PlotMarker(hz, L["Marker.Cut", AudioFormat.Hz(hz)], MarkerTone.Near, Dashed: true)),
+                ]);
         }
         else
         {
@@ -383,10 +399,7 @@ else
         WatchRing(question.Index, delay);
     }
 
-    /// <summary>
-    /// When the ring starts, a notch that already sits on it pulls it (pull detection otherwise only
-    /// runs when the notch moves). A ring nobody pulls ends the question as missed after the timeout.
-    /// </summary>
+    /// <summary>A ring nobody pulls ends the question as missed, a while after it started.</summary>
     private void WatchRing(int questionIndex, TimeSpan untilOnset)
     {
         CancelTimeout();
@@ -397,20 +410,7 @@ else
         {
             try
             {
-                await Task.Delay(untilOnset, Time, token);
-                if (!IsOpen(questionIndex))
-                {
-                    return;
-                }
-
-                await CheckPullAsync();
-                StateHasChanged();
-                if (!IsOpen(questionIndex))
-                {
-                    return;
-                }
-
-                await Task.Delay(RingOutLevel.Timeout, Time, token);
+                await Task.Delay(untilOnset + RingOutLevel.Timeout, Time, token);
             }
             catch (OperationCanceledException)
             {
@@ -419,7 +419,7 @@ else
 
             if (IsOpen(questionIndex))
             {
-                await EndQuestionAsync(seconds: null);
+                await GiveUpAsync();
                 StateHasChanged();
             }
         });
@@ -439,16 +439,15 @@ else
 
     public Task OnBandSelectedAsync(int index) => Task.CompletedTask;
 
-    /// <summary>The plot has moved the notch in the audio already; here we check whether it pulled the ring.</summary>
-    public Task OnBandChangedAsync(int index, ProcessorSpec band, bool final) => InvokeAsync(async () =>
+    /// <summary>The notch moved on the plot. It sits at 0 dB, so this only changes where the next cut goes.</summary>
+    public Task OnBandChangedAsync(int index, ProcessorSpec band, bool final) => InvokeAsync(() =>
     {
         if (_session is not { IsFinished: false, IsCurrentAnswered: false } || index != 0)
         {
             return;
         }
 
-        _notch = band;
-        await CheckPullAsync();
+        _notch = band with { GainDb = 0 };
         StateHasChanged();
     });
 
@@ -476,40 +475,54 @@ else
                 await Engine.SetChainAsync([_notch]);
             }
         });
-        await CheckPullAsync();
     }
 
-    /// <summary>Once the ring sounds, a notch that cuts it enough breaks the loop: the ring dies away.</summary>
-    private async Task CheckPullAsync()
+    /// <summary>
+    /// Commits a cut where the notch is. On the ring, the loop breaks and the ring dies away; off it, the
+    /// cut is undone and the ring keeps growing. Only the committed frequency counts, so sweeping the
+    /// notch across the spectrum finds nothing.
+    /// </summary>
+    private async Task CutAsync()
     {
-        if (_ringOnset is not { } onset || _session is not { IsFinished: false, IsCurrentAnswered: false } session)
+        if (_checking || !Playing || _session is not { IsFinished: false, IsCurrentAnswered: false } session)
         {
             return;
         }
 
         var now = Time.GetUtcNow();
-        if (now >= onset && RingOutSession.Pulls(_notch, session.Current.FrequencyHz))
+        double? seconds = _ringOnset is { } onset && now >= onset ? (now - onset).TotalSeconds : null;
+        var hz = _notch.FrequencyHz;
+        var (cut, saved) = Training.CutRing(hz, seconds);
+        if (cut == RingCut.Miss)
         {
-            await EndQuestionAsync((now - onset).TotalSeconds);
+            _cutMessage = seconds is null
+                ? L["Ring.TooEarly", session.CutsLeft]
+                : L["Ring.MissedCut", AudioFormat.Hz(hz), session.CutsLeft];
+            return;
         }
+
+        await FinishAsync(saved);
     }
 
-    private Task GiveUpAsync() => EndQuestionAsync(seconds: null);
-
-    /// <summary>Ends the question: pulled after <paramref name="seconds"/>, or missed.</summary>
-    private async Task EndQuestionAsync(double? seconds)
+    private async Task GiveUpAsync()
     {
         if (_checking || _session is not { IsFinished: false, IsCurrentAnswered: false })
         {
             return;
         }
 
+        var (_, saved) = Training.MissRing(_notch.FrequencyHz);
+        await FinishAsync(saved);
+    }
+
+    /// <summary>The ring is answered (hit, out of cuts, given up or timed out): silence it and show the result.</summary>
+    private async Task FinishAsync(Task saved)
+    {
         _checking = true;
         try
         {
             CancelTimeout();
             _ringOnset = null;
-            var (_, saved) = Training.AnswerRingOut(_notch, seconds);
             LoadQuestion();
             _focusVerdict = true;
             await RunAsync(async () => await Engine.StopRingAsync());
@@ -604,6 +617,9 @@ else
                 break;
             case "Enter" when session.IsCurrentAnswered:
                 await NextAsync();
+                break;
+            case "Enter":
+                await CutAsync();
                 break;
         }
     }
