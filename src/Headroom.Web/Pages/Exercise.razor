@@ -120,7 +120,7 @@ else
             <div class="toolbar">
                 <PlayButton Id="exercise-play" Playing="Playing" Disabled="@(!Ready || !Listening.IsConfigured)" OnClick="TogglePlayAsync" />
                 <span class="muted">@(isEq ? L["Exercise.LoopsPink"] : L["Exercise.LoopsSine"])</span>
-                <LevelMeter />
+                @* No level meter while the question is open: the A/B level difference would hint at the answer (ADR-0013). *@
             </div>
             @if (isEq)
             {

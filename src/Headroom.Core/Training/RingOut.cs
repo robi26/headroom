@@ -51,7 +51,7 @@ public static class RingOutCatalog
 {
     public static IReadOnlyList<RingOutLevel> Levels { get; } =
     [
-        new(1, "Clear ring · 250 Hz–4 kHz · ±1/3 oct", 250, 4000, StartDb: -30, GrowDbPerSecond: 2, ToleranceOctaves: 1.0 / 3, NotchQ: 2.87),
+        new(1, "Clear ring · 250 Hz–4 kHz · ±1/4 oct", 250, 4000, StartDb: -30, GrowDbPerSecond: 2, ToleranceOctaves: 1.0 / 4, NotchQ: 2.87),
         new(2, "Clear ring · 250 Hz–4 kHz · ±1/6 oct", 250, 4000, StartDb: -30, GrowDbPerSecond: 2, ToleranceOctaves: 1.0 / 6, NotchQ: 4.32),
         new(3, "Quiet start · 125 Hz–8 kHz · ±1/6 oct", 125, 8000, StartDb: -42, GrowDbPerSecond: 1.5, ToleranceOctaves: 1.0 / 6, NotchQ: 4.32),
         new(4, "Quiet start · 125 Hz–8 kHz · ±1/12 oct", 125, 8000, StartDb: -42, GrowDbPerSecond: 1.5, ToleranceOctaves: 1.0 / 12, NotchQ: 8.65),
@@ -92,8 +92,8 @@ public sealed record RingOutScore(bool Pulled, double? Seconds, double OctavesOf
 
     public const double SecondsPerPoint = 2;
 
-    /// <summary>Each cut that missed costs this much.</summary>
-    public const int MissPenalty = 3;
+    /// <summary>Each cut that missed costs this much: enough that cutting blindly across the range doesn't pay.</summary>
+    public const int MissPenalty = 4;
 
     /// <summary>A ring that was pulled is always worth something.</summary>
     public const int MinPulledPoints = 1;

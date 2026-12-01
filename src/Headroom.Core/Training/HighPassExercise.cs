@@ -12,8 +12,9 @@ namespace Headroom.Core.Training;
 /// <param name="Kind">Slope of both filters: <see cref="FilterKind.HighPass"/> or <see cref="FilterKind.HighPass24"/>.</param>
 /// <param name="LowHz">Lowest hidden corner.</param>
 /// <param name="HighHz">Highest hidden corner.</param>
-/// <param name="FullPointsOctaves">Full points within this error; none from one octave.</param>
-public sealed record HighPassLevel(int Number, string Summary, FilterKind Kind, double LowHz, double HighHz, double FullPointsOctaves)
+/// <param name="FullPointsOctaves">Full points within this error.</param>
+/// <param name="ZeroPointsOctaves">No points from this error on. Tight enough that a fixed guess in the middle of the range scores little.</param>
+public sealed record HighPassLevel(int Number, string Summary, FilterKind Kind, double LowHz, double HighHz, double FullPointsOctaves, double ZeroPointsOctaves)
 {
     public const int QuestionCount = 5;
 
@@ -25,9 +26,9 @@ public static class HighPassCatalog
 {
     public static IReadOnlyList<HighPassLevel> Levels { get; } =
     [
-        new(1, "24 dB/oct · 50–400 Hz", FilterKind.HighPass24, 50, 400, FullPointsOctaves: 1.0 / 6),
-        new(2, "12 dB/oct · 50–400 Hz", FilterKind.HighPass, 50, 400, FullPointsOctaves: 1.0 / 6),
-        new(3, "24 dB/oct · 60–250 Hz, within 1/12 octave", FilterKind.HighPass24, 60, 250, FullPointsOctaves: 1.0 / 12),
+        new(1, "24 dB/oct · 50–400 Hz", FilterKind.HighPass24, 50, 400, FullPointsOctaves: 1.0 / 6, ZeroPointsOctaves: 1.0 / 2),
+        new(2, "12 dB/oct · 50–400 Hz", FilterKind.HighPass, 50, 400, FullPointsOctaves: 1.0 / 6, ZeroPointsOctaves: 1.0 / 2),
+        new(3, "24 dB/oct · 50–400 Hz, within 1/12 octave", FilterKind.HighPass24, 50, 400, FullPointsOctaves: 1.0 / 12, ZeroPointsOctaves: 1.0 / 3),
     ];
 
     public static HighPassLevel Level(int number) => Levels.FirstOrDefault(l => l.Number == number) ?? Levels[0];
@@ -51,7 +52,7 @@ public sealed record HighPassScore(double OctavesOff, int Points, int MaxPoints)
         ArgumentNullException.ThrowIfNull(hidden);
         ArgumentNullException.ThrowIfNull(user);
         var off = Math.Log2(user.FrequencyHz / hidden.FrequencyHz);
-        var share = 1 - ((Math.Abs(off) - level.FullPointsOctaves) / (1 - level.FullPointsOctaves));
+        var share = 1 - ((Math.Abs(off) - level.FullPointsOctaves) / (level.ZeroPointsOctaves - level.FullPointsOctaves));
         var points = (int)Math.Round(Max * Math.Clamp(share, 0, 1), MidpointRounding.AwayFromZero);
         return new HighPassScore(off, points, Max);
     }

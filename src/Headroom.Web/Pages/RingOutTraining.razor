@@ -145,7 +145,11 @@ else
             <div class="toolbar">
                 <PlayButton Id="exercise-play" Playing="Playing" Disabled="@(!Ready || !Listening.IsConfigured)" OnClick="TogglePlaybackAsync" />
                 <span class="muted" aria-live="polite">@StatusText(answered)</span>
-                <LevelMeter />
+                @if (answered)
+                {
+                    @* Not while the question is open: the level would give the answer away (ADR-0013). *@
+                    <LevelMeter />
+                }
             </div>
         </section>
 

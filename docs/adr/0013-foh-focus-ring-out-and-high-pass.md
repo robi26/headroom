@@ -26,15 +26,19 @@ Stephan set the audience on 2026-12-01: Headroom trains **front-of-house (FOH) l
 
 **Ring out.** After Play, a feedback-like ring (a sine) starts after 1.5–3.5 s and grows (e.g. from −30 dBFS by 2 dB/s, up to −9 dBFS; the safety limiter stays in place). It enters the graph before the chain, so a notch on path B acts on it like on a real feedback loop. As at a console, the user sets the notch's frequency with its gain at 0 dB (dragging, a slider or the arrow keys; gain and Q locked), then commits a cut (button or Enter). Only the committed frequency counts: moving the notch does nothing to the ring.
 
-- A cut within the level's tolerance of the ring pulls it; it dies away. Score: 10 points within 5 s of the ring's start, one less every 2 s after that, 3 less for every cut that missed, at least 1 for a pulled ring.
+- A cut within the level's tolerance of the ring pulls it; it dies away. Score: 10 points within 5 s of the ring's start, one less every 2 s after that, 4 less for every cut that missed, at least 1 for a pulled ring.
 - A cut off the ring is undone and the ring keeps growing. After 3 misses, or 30 s, or when the user gives up, the ring counts as missed (0 points).
 - A cut before the ring has started is a miss.
-- Levels narrow the tolerance and make the ring harder to hear: ±1/3 octave on a clear ring (250 Hz–4 kHz) → ±1/6 octave → quiet start over 125 Hz–8 kHz → ±1/12 octave. The notch's width matches the tolerance.
+- Levels narrow the tolerance and make the ring harder to hear: ±1/4 octave on a clear ring (250 Hz–4 kHz) → ±1/6 octave → quiet start over 125 Hz–8 kHz → ±1/12 octave. The notch's width matches the tolerance.
 - The reveal marks the ring and every missed cut; the ring can be heard again with and without the notch.
 
 *Revised 2026-12-01:* the first version pulled the ring as soon as the notch passed over it and scored only time, so sweeping across the spectrum always found it without listening (Stephan's finding). Committing a cut, a miss budget and the tolerance per level make it an ear test again.
 
-**High-pass.** A reference plays with a hidden console HPF (50–400 Hz); the user's HPF of the same slope starts at 20 Hz, as a console's HPF when switched in, and they sweep it until "Yours" sounds like "Reference". Both play on path B and only the corner changes, so switching never clicks. Score by the corner error in octaves: full points within 1/6 octave (1/12 on level 3), none from one octave. Levels: 24 dB/oct → 12 dB/oct (gentler, harder to hear) → 24 dB/oct within 1/12 octave. The reveal draws the reference dashed next to the user's curve.
+**High-pass.** A reference plays with a hidden console HPF (50–400 Hz); the user's HPF of the same slope starts at 20 Hz, as a console's HPF when switched in, and they sweep it until "Yours" sounds like "Reference". Both play on path B and only the corner changes, so switching never clicks. Score by the corner error in octaves: full points within 1/6 octave, none from 1/2 octave (on level 3: within 1/12, none from 1/3). Levels: 24 dB/oct → 12 dB/oct (gentler, harder to hear) → 24 dB/oct within 1/12 octave. The reveal draws the reference dashed next to the user's curve.
+
+**Only hearing may score.** Two rules for every exercise, found when ring out turned out to be solvable without listening:
+- *No level meter while a question is open.* Its RMS reading gave answers away: match the meter between Reference and Yours (high-pass), find the meter's minimum (EQ correction), compare A and B (EQ boost/cut). The meter appears with the result.
+- *Blind strategies score little.* `ChanceLevelTests` plays hundreds of sessions with a fixed answer that never listens (the middle band, an HPF in the middle of the range, cuts spread over the range, …) and requires at most 25 % of the points. Multiple-choice levels have chance built in (one in N, plus half points for a neighbour, plus a coin flip for boost or cut) and are allowed up to 30 %, or a third with three options. The first scoring failed this: a fixed high-pass earned 40–54 %, blind cuts in ring out 34 %.
 
 **Sources.** Like EQ correction (ADR-0012): pink noise or one of the user's own tracks, for example a multitrack mix of a live show. Bundled live material (vocals, drums, full band) needs licensed clips (ADR-0006).
 

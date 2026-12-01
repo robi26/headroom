@@ -143,7 +143,7 @@ public class RingOutTrainingTests : WebTestContext
         await MoveNotchAsync(cut, session, ring);
         Cut(cut);
         cut.WaitForAssertion(() => Assert.StartsWith("Pulled", cut.Find("#verdict-title").TextContent, StringComparison.Ordinal));
-        Assert.Equal((1, 7), (session.ScoreAt(0)!.Misses, session.ScoreAt(0)!.Points));
+        Assert.Equal((1, 6), (session.ScoreAt(0)!.Misses, session.ScoreAt(0)!.Points));
         Assert.Contains(Plot.Options.Markers!, m => m.Label.StartsWith("Cut", StringComparison.Ordinal) && Math.Abs(m.FrequencyHz - (ring * 2)) < 0.01);
     }
 

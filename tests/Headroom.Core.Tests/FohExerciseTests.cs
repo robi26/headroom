@@ -69,8 +69,8 @@ public class FohExerciseTests
     }
 
     [Theory]
-    [InlineData(1, 1.25, true)]
-    [InlineData(1, 1.3, false)]
+    [InlineData(1, 1.18, true)]
+    [InlineData(1, 1.2, false)]
     [InlineData(2, 1.12, true)]
     [InlineData(2, 1.2, false)]
     [InlineData(4, 1.05, true)]
@@ -86,8 +86,8 @@ public class FohExerciseTests
     [InlineData(5.0, 0, 10)]
     [InlineData(6.0, 0, 9)]
     [InlineData(9.0, 0, 8)]
-    [InlineData(3.0, 1, 7)]
-    [InlineData(3.0, 2, 4)]
+    [InlineData(3.0, 1, 6)]
+    [InlineData(3.0, 2, 2)]
     [InlineData(30.0, 2, 1)]
     public void Pulling_fast_and_without_misses_scores_more(double seconds, int misses, int points)
     {
@@ -106,7 +106,7 @@ public class FohExerciseTests
         Assert.Equal(RingCut.Hit, session.Cut(ring * 1.1, seconds: 3));
 
         var score = session.ScoreAt(0)!;
-        Assert.Equal((true, 1, 7, Verdict.Close), (score.Pulled, score.Misses, score.Points, score.Verdict));
+        Assert.Equal((true, 1, 6, Verdict.Close), (score.Pulled, score.Misses, score.Points, score.Verdict));
         Assert.Equal([ring * 2, ring * 1.1], session.CutsAt(0));
         Assert.Equal(RingOutLevel.NotchGainDb, session.NotchAt(0)!.GainDb);
         Assert.Throws<InvalidOperationException>(() => session.Cut(ring, 4));
@@ -174,10 +174,12 @@ public class FohExerciseTests
     [Theory]
     [InlineData(1, 100, 100, 10)]
     [InlineData(1, 100, 110, 10)]
-    [InlineData(1, 100, 141, 6)]
-    [InlineData(1, 100, 200, 0)]
+    [InlineData(1, 100, 125, 5)]
+    [InlineData(1, 100, 141, 0)]
     [InlineData(1, 100, 50, 0)]
-    [InlineData(3, 100, 110, 9)]
+    [InlineData(3, 100, 105, 10)]
+    [InlineData(3, 100, 110, 8)]
+    [InlineData(3, 100, 126, 0)]
     public void High_pass_points_fall_with_the_octave_error(int levelNumber, double hidden, double user, int points)
     {
         var level = HighPassCatalog.Level(levelNumber);

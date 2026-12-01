@@ -120,7 +120,7 @@ else
                         <tr class="total"><td>@L["Exercise.ThisQuestion"]</td><td class="num">+@score.Points / @score.MaxPoints</td></tr>
                     </tbody>
                 </table>
-                <p class="muted small points-note">@L["Hpf.PointsNote", L.OctaveDistance(level.FullPointsOctaves)]</p>
+                <p class="muted small points-note">@L["Hpf.PointsNote", L.OctaveDistance(level.FullPointsOctaves), L.OctaveDistance(level.ZeroPointsOctaves)]</p>
             </section>
         }
 
@@ -138,7 +138,11 @@ else
             <div class="toolbar">
                 <PlayButton Id="exercise-play" Playing="Playing" Disabled="@(!Ready || !Listening.IsConfigured)" OnClick="TogglePlayAsync" />
                 <span class="muted">@L["Exercise.Looping", SourceName] @L["Hpf.ListenHint"]</span>
-                <LevelMeter />
+                @if (answered)
+                {
+                    @* Not while the question is open: the level would give the answer away (ADR-0013). *@
+                    <LevelMeter />
+                }
             </div>
         </section>
 

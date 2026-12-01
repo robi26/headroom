@@ -148,7 +148,11 @@ else
             <div class="toolbar">
                 <PlayButton Id="exercise-play" Playing="Playing" Disabled="@(!Ready || !Listening.IsConfigured)" OnClick="TogglePlayAsync" />
                 <span class="muted">@L["Exercise.Looping", SourceName] @(answered ? L["Correction.CompareThree"] : L["Correction.SwitchFreely"])</span>
-                <LevelMeter />
+                @if (answered)
+                {
+                    @* Not while the question is open: the level would give the answer away (ADR-0013). *@
+                    <LevelMeter />
+                }
             </div>
         </section>
 
