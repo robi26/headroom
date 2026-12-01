@@ -31,6 +31,12 @@ public interface IAudioEngine
     /// </summary>
     ValueTask SetLevelMatchAsync(double pathBGainDb);
 
+    /// <summary>Starts a feedback-like ring through path B's chain, replacing one that sounds (ADR-0013).</summary>
+    ValueTask StartRingAsync(RingSpec ring);
+
+    /// <summary>Lets the ring die away.</summary>
+    ValueTask StopRingAsync();
+
     /// <summary>Master output level from the listening setup (ADR-0008).</summary>
     ValueTask SetOutputLevelAsync(double levelDb);
 

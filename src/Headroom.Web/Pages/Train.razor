@@ -10,8 +10,8 @@
 
 <div class="titles">
     <span class="label path-a">Train</span>
-    <h1>Test your ears with scored exercises</h1>
-    <p class="muted intro">Ten questions per session. The spectrum stays hidden until you answer; then the result shows what you heard, and one click opens it in Explore.</p>
+    <h1>Train your ears for front of house</h1>
+    <p class="muted intro">Short sessions of scored questions. The spectrum stays hidden while you answer, as it should at a show: you decide by ear, then the result shows what you heard.</p>
 </div>
 
 @if (!Listening.IsConfigured)
@@ -33,73 +33,43 @@
     </section>
 }
 
-<div class="exercises">
-    @foreach (var kind in ExerciseCatalog.Kinds)
-    {
-        var selected = SelectedLevel(kind);
-        var slug = ExerciseCatalog.Slug(kind);
-        <section class="card exercise" aria-labelledby="@($"{slug}-title")">
-            <div class="exercise-head">
-                <h2 id="@($"{slug}-title")">@ExerciseCatalog.Name(kind)</h2>
-                <p class="muted">@ExerciseCatalog.Description(kind)</p>
-            </div>
-            <div class="levels" role="group" aria-label="@($"{ExerciseCatalog.Name(kind)} level")">
-                @foreach (var level in ExerciseCatalog.Levels(kind))
-                {
-                    var l = level;
-                    <button type="button" class="level" aria-pressed="@(l.Number == selected.Number ? "true" : "false")" @onclick="() => _selected[kind] = l.Number">
-                        <span class="mono level-number">@l.Number</span>
-                        <span class="level-text">@l.Summary</span>
-                        @if (Best(kind, l.Number) is { } best)
-                        {
-                            <span class="mono best" title="Best complete session">@Percent(best)</span>
-                        }
-                    </button>
-                }
-            </div>
-            <button type="button" id="@($"start-{slug}")" class="btn primary" disabled="@(!Listening.IsConfigured)"
-                    title="@(Listening.IsConfigured ? null : "Set your listening level first")" @onclick="() => StartAsync(selected)">Start level @selected.Number</button>
-        </section>
-    }
+@if (!_loaded)
+{
+    @* The cards start on the level and track of the last session, so they wait for those to load. *@
+    <p class="muted" role="status">Loading your sessions…</p>
+}
+else
+{
+<section class="group" aria-labelledby="console-title">
+    <h2 id="console-title">At the console</h2>
+    <p class="muted">What you do at front of house: pull feedback, set high-pass filters, fix a sound with the channel EQ. On pink noise or on your own tracks.</p>
+    <div class="exercises">
+        <ExerciseCard Kind="ExerciseKind.RingOut" Levels="@Choices(RingOutCatalog.Levels.Select(l => (l.Number, l.Summary)))"
+                      InitialLevel="@LastLevel(ExerciseKind.RingOut)" Tracks="_tracks" InitialTrackId="@LastTrack(ExerciseKind.RingOut)"
+                      Best="@(n => Best(ExerciseKind.RingOut, n))" Enabled="Listening.IsConfigured" OnStart="StartRingOutAsync" />
+        <ExerciseCard Kind="ExerciseKind.HighPass" Levels="@Choices(HighPassCatalog.Levels.Select(l => (l.Number, l.Summary)))"
+                      InitialLevel="@LastLevel(ExerciseKind.HighPass)" Tracks="_tracks" InitialTrackId="@LastTrack(ExerciseKind.HighPass)"
+                      Best="@(n => Best(ExerciseKind.HighPass, n))" Enabled="Listening.IsConfigured" OnStart="StartHighPassAsync" />
+        <ExerciseCard Kind="ExerciseKind.EqCorrection" Levels="@Choices(CorrectionCatalog.Levels.Select(l => (l.Number, l.Summary)))"
+                      InitialLevel="@LastLevel(ExerciseKind.EqCorrection)" Tracks="_tracks" InitialTrackId="@LastTrack(ExerciseKind.EqCorrection)"
+                      Best="@(n => Best(ExerciseKind.EqCorrection, n))" Enabled="Listening.IsConfigured" OnStart="StartCorrectionAsync" />
+    </div>
+</section>
 
-    @{ var correction = CorrectionCatalog.Level(_selected.GetValueOrDefault(ExerciseKind.EqCorrection, 1)); }
-    <section class="card exercise" aria-labelledby="eq-correction-title">
-        <div class="exercise-head">
-            <h2 id="eq-correction-title">@ExerciseCatalog.Name(ExerciseKind.EqCorrection)</h2>
-            <p class="muted">@ExerciseCatalog.Description(ExerciseKind.EqCorrection)</p>
-        </div>
-        <div class="levels" role="group" aria-label="EQ correction level">
-            @foreach (var level in CorrectionCatalog.Levels)
-            {
-                var l = level;
-                <button type="button" class="level" aria-pressed="@(l.Number == correction.Number ? "true" : "false")" @onclick="() => _selected[ExerciseKind.EqCorrection] = l.Number">
-                    <span class="mono level-number">@l.Number</span>
-                    <span class="level-text">@l.Summary</span>
-                    @if (Best(ExerciseKind.EqCorrection, l.Number) is { } best)
-                    {
-                        <span class="mono best" title="Best complete session">@Percent(best)</span>
-                    }
-                </button>
-            }
-        </div>
-        <label class="source" for="correction-source">
-            <span class="label">Plays</span>
-            <select id="correction-source" @bind="_correctionTrackId">
-                <option value="">Pink noise</option>
-                @foreach (var track in _tracks)
-                {
-                    <option value="@track.Id">@track.Name</option>
-                }
-            </select>
-        </label>
-        @if (_tracks.Count == 0)
+<section class="group" aria-labelledby="basics-title">
+    <h2 id="basics-title">Ear basics</h2>
+    <p class="muted">The frequency map behind every EQ move: name a tone's band, hear which band was boosted or cut.</p>
+    <div class="exercises">
+        @foreach (var kind in ExerciseCatalog.Kinds)
         {
-            <p class="muted small">To practise on your own music, add tracks in the <a href="explore/eq">EQ playground</a> (Source: Your track).</p>
+            var k = kind;
+            <ExerciseCard Kind="k" Levels="@Choices(ExerciseCatalog.Levels(k).Select(l => (l.Number, l.Summary)))"
+                          InitialLevel="@LastLevel(k)" Best="@(n => Best(k, n))" Enabled="Listening.IsConfigured"
+                          OnStart="@(choice => StartAsync(ExerciseCatalog.Level(k, choice.Level)))" />
         }
-        <button type="button" id="start-eq-correction" class="btn primary" disabled="@(!Listening.IsConfigured)"
-                title="@(Listening.IsConfigured ? null : "Set your listening level first")" @onclick="() => StartCorrectionAsync(correction)">Start level @correction.Number</button>
-    </section>
-</div>
+    </div>
+</section>
+}
 
 @if (_recent is { Count: > 0 })
 {
@@ -127,12 +97,11 @@
 @code {
     private const int RecentCount = 8;
 
-    private readonly Dictionary<ExerciseKind, int> _selected = [];
     private IReadOnlyList<SessionRecord>? _recent;
     private IReadOnlyList<TrackInfo> _tracks = [];
 
-    /// <summary>The track for EQ correction as the select's value: empty for pink noise.</summary>
-    private string _correctionTrackId = "";
+    /// <summary>Recent sessions and tracks are read; the cards can show their starting choices.</summary>
+    private bool _loaded;
 
     protected override async Task OnInitializedAsync()
     {
@@ -147,21 +116,16 @@
             _tracks = [];
         }
 
-        var lastCorrection = _recent.FirstOrDefault(s => s.Kind == ExerciseKind.EqCorrection);
-        if (lastCorrection?.TrackId is { } trackId && _tracks.Any(t => t.Id == trackId))
-        {
-            _correctionTrackId = trackId.ToString();
-        }
-
-        foreach (var kind in ExerciseCatalog.AllKinds)
-        {
-            // Start where the last session of this exercise was.
-            _selected[kind] = _recent.FirstOrDefault(s => s.Kind == kind)?.Level ?? 1;
-        }
+        _loaded = true;
     }
 
-    private ExerciseLevel SelectedLevel(ExerciseKind kind) =>
-        ExerciseCatalog.Level(kind, _selected.GetValueOrDefault(kind, 1));
+    private static IReadOnlyList<ExerciseCard.Choice> Choices(IEnumerable<(int Number, string Summary)> levels) =>
+        [.. levels.Select(l => new ExerciseCard.Choice(l.Number, l.Summary))];
+
+    /// <summary>Start where the last session of this exercise was.</summary>
+    private int LastLevel(ExerciseKind kind) => _recent?.FirstOrDefault(s => s.Kind == kind)?.Level ?? 1;
+
+    private Guid? LastTrack(ExerciseKind kind) => _recent?.FirstOrDefault(s => s.Kind == kind)?.TrackId;
 
     /// <summary>Best accuracy of a complete session among the recent ones.</summary>
     private double? Best(ExerciseKind kind, int level) =>
@@ -173,11 +137,22 @@
         Navigation.NavigateTo($"train/{ExerciseCatalog.Slug(level.Kind)}");
     }
 
-    private async Task StartCorrectionAsync(CorrectionLevel level)
+    private async Task StartCorrectionAsync((int Level, TrackInfo? Track) choice)
     {
-        var track = _tracks.FirstOrDefault(t => t.Id.ToString() == _correctionTrackId);
-        await Training.StartCorrectionAsync(level, track);
+        await Training.StartCorrectionAsync(CorrectionCatalog.Level(choice.Level), choice.Track);
         Navigation.NavigateTo("train/eq-correction");
+    }
+
+    private async Task StartRingOutAsync((int Level, TrackInfo? Track) choice)
+    {
+        await Training.StartRingOutAsync(RingOutCatalog.Level(choice.Level), choice.Track);
+        Navigation.NavigateTo("train/ring-out");
+    }
+
+    private async Task StartHighPassAsync((int Level, TrackInfo? Track) choice)
+    {
+        await Training.StartHighPassAsync(HighPassCatalog.Level(choice.Level), choice.Track);
+        Navigation.NavigateTo("train/high-pass");
     }
 
     private static string Percent(double accuracy) => $"{Math.Round(accuracy * 100).ToString(CultureInfo.InvariantCulture)} %";

@@ -1,7 +1,7 @@
 # 0007. Exercise model and scoring
 
 - Status: Accepted
-- Amended by: [0012](0012-eq-correction-exercise.md)
+- Amended by: [0012](0012-eq-correction-exercise.md), [0013](0013-foh-focus-ring-out-and-high-pass.md)
 - Date: 2026-11-29
 
 ## Context

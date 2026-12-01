@@ -32,4 +32,18 @@ public class AudioFormatTests
     [InlineData(0.343, "34 cm")]
     [InlineData(0.0172, "1.7 cm")]
     public void Length(double metres, string expected) => Assert.Equal(expected, AudioFormat.Length(metres));
+
+    [Theory]
+    [InlineData(1.0 / 12, "1/12 oct")]
+    [InlineData(-1.0 / 6, "1/6 oct")]
+    [InlineData(0.25, "1/4 oct")]
+    [InlineData(0.34, "1/3 oct")]
+    [InlineData(0.5, "1/2 oct")]
+    [InlineData(5.0 / 6, "5/6 oct")]
+    [InlineData(1.3, "1.3 oct")]
+    [InlineData(0.01, "0 oct")]
+    public void Octave_fractions_are_reduced_twelfths(double octaves, string expected)
+    {
+        Assert.Equal(expected, Headroom.Core.Formatting.AudioFormat.OctaveFraction(octaves));
+    }
 }

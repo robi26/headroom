@@ -1,6 +1,6 @@
 # Headroom
 
-Learn and train audio technician skills. **Explore** every parameter with live visualizations to hear and see what it does, then **Train** with scored exercises: recognise frequencies, hear EQ changes, match EQ curves, and later learn how compressors sound.
+Learn and train audio technician skills, aimed at front-of-house live sound engineers. **Explore** every parameter with live visualizations to hear and see what it does, then **Train** with scored exercises: recognise frequencies, hear EQ changes, match EQ curves, and later learn how compressors sound.
 
 - Plan and milestones: [docs/plan.md](docs/plan.md)
 - Architecture decisions: [docs/adr](docs/adr/README.md)

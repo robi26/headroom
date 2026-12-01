@@ -340,6 +340,57 @@ try {
   await screenshot('correction-result');
   await click('#exercise-play');
 
+  // 8. Ring out: a ring builds up after Play; sweep the notch onto it with the arrow keys, like a person would
+  await go('/train');
+  await click('#start-ring-out');
+  const notchStart = await waitFor('notch', () => exec("const n = document.querySelector('.hr-plot__node'); return n && n.getAttribute('aria-valuetext');"));
+  await click('#exercise-play');
+  await sleep(4000); // the ring starts 1.5-3.5 s after Play
+  // The notch starts at a random place at least two octaves from the ring (level 1 rings are within
+  // 250 Hz-4 kHz). Sweep in 1/24-octave steps towards the middle, and turn round at the edge of that range.
+  const hzOf = (t) => { const m = t.match(/([\d.]+) (k?)Hz/); return m ? Number(m[1]) * (m[2] ? 1000 : 1) : NaN; };
+  const notchHz = async () => hzOf(await exec("return document.querySelector('.hr-plot__node').getAttribute('aria-valuetext')"));
+  let left = hzOf(notchStart) > 1000;
+  await exec("document.querySelector('.hr-plot__node').focus()");
+  let ringVerdict = null;
+  for (let i = 0; i < 120 && !ringVerdict; i++) {
+    await keys('.hr-plot__node', (left ? '\uE012' : '\uE014').repeat(6)); // ArrowLeft : ArrowRight
+    await sleep(80);
+    ringVerdict = await text('#verdict-title');
+    const hz = ringVerdict ? 0 : await notchHz();
+    if (left && hz < 230) left = false;
+    else if (!left && hz > 4400) left = true;
+  }
+  check('ring out: sweeping the notch onto the ring pulls it', String(ringVerdict).startsWith('Pulled'), { notchStart, ringVerdict });
+  await sleep(800);
+  check('ring out: the result shows the spectrum, the notch and the ring marker',
+    (await canvasInk()) > 1000 && (await exec("return [...document.querySelectorAll('.hr-plot__marker')].some((m) => m.textContent.startsWith('Ring'))")),
+    await canvasInk());
+  await screenshot('ring-out-result');
+  check('ring out: no Blazor error', !(await blazorError()));
+  await click('#exercise-play');
+
+  // 9. High-pass: set your HPF with the slider and check it
+  await go('/train');
+  await click('#start-high-pass');
+  await waitFor('hpf node', () => exec("return !!document.querySelector('.hr-plot__node')"));
+  check('high-pass: your HPF starts at 20 Hz', (await exec("return document.querySelector('.hr-plot__node').getAttribute('aria-valuetext')")).includes('20 Hz'));
+  await click('#exercise-play');
+  await exec("const s = document.getElementById('hpf-freq'); s.value = '400'; s.dispatchEvent(new Event('input', { bubbles: true }))");
+  const hpfNode = await waitFor('hpf moved', async () => {
+    const t = await exec("return document.querySelector('.hr-plot__node').getAttribute('aria-valuetext')");
+    return t.includes('20 Hz') ? null : t;
+  });
+  check('high-pass: the slider moves your HPF on the plot', hpfNode.includes('High-pass 24 dB/oct'), hpfNode);
+  await screenshot('high-pass-question');
+  await click('#check');
+  const hpfVerdict = await waitFor('hpf verdict', () => text('#verdict-title'));
+  await sleep(600);
+  check('high-pass: the result draws the reference and yours', (await canvasInk()) > 1000, { hpfVerdict, ink: await canvasInk() });
+  await screenshot('high-pass-result');
+  check('high-pass: no Blazor error', !(await blazorError()));
+  await click('#exercise-play');
+
   await go('/train');
   await waitFor('recent sessions', () => text('.recent'));
   await screenshot('train');

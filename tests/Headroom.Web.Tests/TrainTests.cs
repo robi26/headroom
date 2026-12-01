@@ -19,7 +19,11 @@ public class TrainTests : WebTestContext
 
         Assert.Contains("Frequency recognition", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("EQ boost/cut ID", cut.Markup, StringComparison.Ordinal);
-        Assert.Equal(ExerciseCatalog.FrequencyLevels.Count + ExerciseCatalog.EqLevels.Count + CorrectionCatalog.Levels.Count, cut.FindAll(".level").Count);
+        Assert.Equal(
+            ExerciseCatalog.FrequencyLevels.Count + ExerciseCatalog.EqLevels.Count + CorrectionCatalog.Levels.Count + RingOutCatalog.Levels.Count + HighPassCatalog.Levels.Count,
+            cut.FindAll(".level").Count);
+        Assert.Contains("At the console", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("Ring out", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("EQ correction", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Set your listening level first", cut.Markup, StringComparison.Ordinal);
     }
@@ -86,11 +90,11 @@ public class TrainTests : WebTestContext
         var cut = Render<Train>();
 
         cut.FindAll(".level").Single(b => b.TextContent.Contains("2 bells", StringComparison.Ordinal)).Click();
-        cut.Find("#correction-source").Change(song.Id.ToString());
+        cut.Find("#eq-correction-source").Change(song.Id.ToString());
         cut.Find("#start-eq-correction").Click();
 
         Assert.Equal(4, Training.ActiveCorrection!.Level.Number);
-        Assert.Same(song, Training.CorrectionTrack);
+        Assert.Same(song, Training.Track);
         Assert.Equal((125.0, 8000.0), (Training.ActiveCorrection.LowHz, Training.ActiveCorrection.HighHz));
         Assert.Equal(song.Id, Assert.Single(Progress.Sessions).TrackId);
         Assert.EndsWith("/train/eq-correction", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
@@ -106,5 +110,39 @@ public class TrainTests : WebTestContext
 
         Assert.Equal("train/eq-correction", cut.Find("#resume").GetAttribute("href"));
         Assert.Contains("EQ correction · level 2 · 0 of 5", cut.Find(".resume").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Ring_out_and_high_pass_start_from_their_cards()
+    {
+        GivenListeningSetup();
+        var cut = Render<Train>();
+
+        cut.Find("#start-ring-out").Click();
+        Assert.NotNull(Training.ActiveRingOut);
+        Assert.EndsWith("/train/ring-out", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+
+        cut.Find("#start-high-pass").Click();
+        Assert.NotNull(Training.ActiveHighPass);
+        Assert.Null(Training.ActiveRingOut);
+        Assert.EndsWith("/train/high-pass", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_cards_wait_for_the_last_session_so_they_start_on_its_level_and_track()
+    {
+        GivenListeningSetup();
+        var song = Fakes.FakeTrackLibrary.Track("Song");
+        Tracks.Tracks.Add(song);
+        await Training.StartRingOutAsync(RingOutCatalog.Level(3), song);
+        Training.End();
+        Tracks.ListGate = new TaskCompletionSource();
+
+        var cut = Render<Train>();
+        Assert.Contains("Loading your sessions", cut.Markup, StringComparison.Ordinal);
+        Tracks.ListGate.SetResult();
+
+        cut.WaitForAssertion(() => Assert.Contains("Start level 3", cut.Find("#start-ring-out").TextContent, StringComparison.Ordinal));
+        Assert.Equal(song.Id.ToString(), cut.Find("#ring-out-source").GetAttribute("value"));
     }
 }

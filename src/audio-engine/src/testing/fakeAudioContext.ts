@@ -4,7 +4,9 @@
 export type ParamEvent =
   | { kind: 'set'; value: number; time: number }
   | { kind: 'target'; value: number; time: number; timeConstant: number }
-  | { kind: 'cancel'; time: number };
+  | { kind: 'cancel'; time: number }
+  | { kind: 'linear'; value: number; time: number }
+  | { kind: 'exponential'; value: number; time: number };
 
 export class FakeParam {
   readonly events: ParamEvent[] = [];
@@ -18,6 +20,16 @@ export class FakeParam {
 
   setTargetAtTime(value: number, time: number, timeConstant: number): this {
     this.events.push({ kind: 'target', value, time, timeConstant });
+    return this;
+  }
+
+  linearRampToValueAtTime(value: number, time: number): this {
+    this.events.push({ kind: 'linear', value, time });
+    return this;
+  }
+
+  exponentialRampToValueAtTime(value: number, time: number): this {
+    this.events.push({ kind: 'exponential', value, time });
     return this;
   }
 

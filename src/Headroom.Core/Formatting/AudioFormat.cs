@@ -37,6 +37,30 @@ public static class AudioFormat
     public static string Octaves(double octaves) =>
         $"{Trim(octaves.ToString(octaves >= 1 ? "0.0" : "0.00", Invariant))} oct";
 
+    /// <summary>
+    /// An octave distance as musicians and engineers say it: "1/12 oct", "1/6 oct", "1/3 oct",
+    /// "1/2 oct", "5/6 oct" (rounded to twelfths, reduced), "1.3 oct" from about an octave.
+    /// </summary>
+    public static string OctaveFraction(double octaves)
+    {
+        var off = Math.Abs(octaves);
+        if (off >= 0.96)
+        {
+            return $"{off.ToString("0.0", Invariant)} oct";
+        }
+
+        var twelfths = (int)Math.Round(off * 12);
+        if (twelfths == 0)
+        {
+            return "0 oct";
+        }
+
+        var divisor = Gcd(twelfths, 12);
+        return $"{twelfths / divisor}/{12 / divisor} oct";
+    }
+
+    private static int Gcd(int a, int b) => b == 0 ? a : Gcd(b, a % b);
+
     /// <summary>"1.37 m", "34 cm", "2.1 cm".</summary>
     public static string Length(double metres) => metres switch
     {

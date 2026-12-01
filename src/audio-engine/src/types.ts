@@ -1,14 +1,27 @@
 // Wire types shared with Headroom.Core.Audio (C#). Field names follow
 // System.Text.Json web defaults (camelCase); enum values are set explicitly there.
 
-export type FilterKind = 'peaking' | 'lowshelf' | 'highshelf';
+/** highpass: console HPF, 12 dB/oct; highpass24: 24 dB/oct (two Butterworth stages). */
+export type FilterKind = 'peaking' | 'lowshelf' | 'highshelf' | 'highpass' | 'highpass24';
 
 export interface ProcessorSpec {
   kind: FilterKind;
   frequencyHz: number;
   gainDb: number;
-  /** Only used by peaking filters. */
+  /** Used by peaking filters and the 12 dB/oct high-pass (linear Q, e.g. 0.71). */
   q: number;
+}
+
+/** A feedback-like ring (ADR-0013): a sine that fades in after a delay and grows until stopped. */
+export interface RingSpec {
+  frequencyHz: number;
+  /** Seconds after the call before the ring starts. */
+  delaySeconds: number;
+  /** Level when it starts, in dBFS. */
+  startDb: number;
+  growDbPerSecond: number;
+  /** It stops growing here. */
+  maxDb: number;
 }
 
 export type SourceKind = 'pink' | 'sine' | 'clip';
@@ -63,6 +76,10 @@ export interface PlotOptions {
   lockGain?: boolean;
   /** Wheel and Page Up/Down don't change Q. */
   lockQ?: boolean;
+  /** Draw curves from the band settings rather than the chain (the chain may hold something else). Implied by prefix and reference. */
+  fromSettings?: boolean;
+  /** A target to compare with, drawn dashed in the reference colour (e.g. a hidden high-pass on reveal). Not in the chain. */
+  reference?: ProcessorSpec[] | null;
 }
 
 export type LimiterKind = 'brick-wall' | 'fallback';

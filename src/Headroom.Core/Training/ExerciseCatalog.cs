@@ -18,7 +18,7 @@ public static class ExerciseCatalog
     public static IReadOnlyList<ExerciseKind> Kinds { get; } = [ExerciseKind.FrequencyRecognition, ExerciseKind.EqBandId];
 
     /// <summary>Every exercise, including EQ correction with its own page and levels (<see cref="CorrectionCatalog"/>).</summary>
-    public static IReadOnlyList<ExerciseKind> AllKinds { get; } = [.. Kinds, ExerciseKind.EqCorrection];
+    public static IReadOnlyList<ExerciseKind> AllKinds { get; } = [.. Kinds, ExerciseKind.EqCorrection, ExerciseKind.RingOut, ExerciseKind.HighPass];
 
     public static IReadOnlyList<ExerciseLevel> FrequencyLevels { get; } =
     [
@@ -53,6 +53,8 @@ public static class ExerciseCatalog
     {
         ExerciseKind.EqBandId => "EQ boost/cut ID",
         ExerciseKind.EqCorrection => "EQ correction",
+        ExerciseKind.RingOut => "Ring out",
+        ExerciseKind.HighPass => "High-pass",
         _ => "Frequency recognition",
     };
 
@@ -60,6 +62,8 @@ public static class ExerciseCatalog
     {
         ExerciseKind.EqBandId => "One band of an EQ is boosted or cut on pink noise. Compare with the original and name the band.",
         ExerciseKind.EqCorrection => "A hidden EQ has changed the sound. Set your own EQ until it sounds like the original again, then see how close you got.",
+        ExerciseKind.RingOut => "A ring builds up like feedback through a wedge or the PA. Sweep a narrow notch onto it and pull it before it takes over.",
+        ExerciseKind.HighPass => "A channel's high-pass filter is set somewhere. Sweep your HPF until your channel sounds the same, the way you set HPFs at soundcheck.",
         _ => "Hear a sine tone and name its octave band. Builds the frequency map every mixing decision starts from.",
     };
 
@@ -68,6 +72,8 @@ public static class ExerciseCatalog
     {
         ExerciseKind.EqBandId => "eq-band",
         ExerciseKind.EqCorrection => "eq-correction",
+        ExerciseKind.RingOut => "ring-out",
+        ExerciseKind.HighPass => "high-pass",
         _ => "frequency",
     };
 

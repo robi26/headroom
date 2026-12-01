@@ -1,0 +1,643 @@
+@page "/train/ring-out"
+@inherits AudioPageBase
+@implements IPlotListener
+@inject TrainingService Training
+@inject ITrackLibrary Tracks
+@inject NavigationManager Navigation
+@inject TimeProvider Time
+@using System.Globalization
+@using Headroom.Core.Eq
+@using Headroom.Core.Formatting
+@using Headroom.Core.Frequencies
+@using Headroom.Web.Storage
+
+<PageTitle>Ring out · Headroom</PageTitle>
+
+<div class="exercise-page">
+@if (_session is null)
+{
+    <div class="titles">
+        <span class="label path-a">Train · Ring out</span>
+        <h1>First, your listening setup</h1>
+    </div>
+    <ListeningNotice />
+}
+else
+{
+    var level = _session.Level;
+
+    <KeyboardShortcuts Keys="ShortcutKeys" OnKey="OnShortcutAsync" />
+
+    <div class="page-head">
+        <div class="titles">
+            <span class="label path-a">Train · Ring out</span>
+            <h1>@(_session.IsFinished ? "Session complete" : $"Ring {_session.CurrentIndex + 1} of {_session.QuestionCount}")</h1>
+            <span class="mono muted small">Level @level.Number · @level.Summary · @SourceName</span>
+        </div>
+        <div class="toolbar">
+            <span class="mono score" aria-live="polite">Score <strong>@_session.Points</strong></span>
+            @if (!_session.IsFinished)
+            {
+                <button type="button" id="end-session" class="btn" @onclick="EndSession">End session</button>
+            }
+        </div>
+    </div>
+
+    @if (!Listening.IsConfigured)
+    {
+        <ListeningNotice />
+    }
+
+    <SessionProgressBar Verdicts="@([.. Enumerable.Range(0, _session.QuestionCount).Select(i => _session.ScoreAt(i)?.Verdict)])" Current="_session.CurrentIndex" />
+
+    @if (Training.StorageError is not null)
+    {
+        <p class="error" role="alert">@Training.StorageError</p>
+    }
+    @if (_trackMissing)
+    {
+        <p class="error" role="alert">The track of this session is no longer in your library, so pink noise plays instead.</p>
+    }
+
+    @if (_session.IsFinished)
+    {
+        <section class="card summary" aria-labelledby="summary-title">
+            <div class="summary-score">
+                <span class="mono big">@_session.Points<span class="muted"> / @_session.MaxPoints</span></span>
+                <h2 id="summary-title">@SummaryTitle()</h2>
+                <p class="muted">@PulledCount() of @_session.QuestionCount rings pulled@(AverageSeconds() is { } avg ? $", on average in {Seconds(avg)}" : "").</p>
+            </div>
+            <table class="mono answers">
+                <caption class="label">Your rings</caption>
+                <thead><tr><th scope="col">#</th><th scope="col">Ring</th><th scope="col">Your notch</th><th scope="col" class="num">Time</th><th scope="col" class="num">Points</th></tr></thead>
+                <tbody>
+                    @for (var i = 0; i < _session.QuestionCount; i++)
+                    {
+                        var s = _session.ScoreAt(i)!;
+                        <tr class="@VerdictDisplay.CssClass(s.Verdict)">
+                            <td>@(i + 1)</td>
+                            <td>@AudioFormat.Hz(_session.Questions[i].FrequencyHz)</td>
+                            <td>@AudioFormat.Hz(_session.NotchAt(i)!.FrequencyHz)</td>
+                            <td class="num">@(s.Seconds is { } sec ? Seconds(sec) : "missed")</td>
+                            <td class="num"><span class="sr-only">@VerdictDisplay.Name(s.Verdict), </span>@s.Points / @s.MaxPoints</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="toolbar">
+                <button type="button" id="again" class="btn primary" @onclick="() => RestartAsync(level)">Again at level @level.Number</button>
+                @if (RingOutCatalog.NextLevel(level) is { } next)
+                {
+                    <button type="button" id="next-level" class="btn" @onclick="() => RestartAsync(next)">Try level @next.Number</button>
+                }
+                <a class="btn" href="train" @onclick="EndSession" @onclick:preventDefault>Back to Train</a>
+            </div>
+        </section>
+    }
+    else
+    {
+        var answered = _session.IsCurrentAnswered;
+        var question = _session.Current;
+
+        @if (answered)
+        {
+            var score = _session.ScoreAt(_session.CurrentIndex)!;
+            var notch = _session.NotchAt(_session.CurrentIndex)!;
+            <section class="card verdict" aria-labelledby="verdict-title">
+                <div class="verdict-main">
+                    <span class="verdict-mark @VerdictDisplay.CssClass(score.Verdict)" aria-hidden="true">@VerdictDisplay.Mark(score.Verdict)</span>
+                    <div class="verdict-text">
+                        <h2 id="verdict-title" tabindex="-1" @ref="_verdictHeading">@(score.Seconds is { } s ? $"Pulled in {Seconds(s)}" : "Missed")</h2>
+                        <p class="muted">It rang at <span class="mono strong">@AudioFormat.Hz(question.FrequencyHz)</span>. Your notch @(score.Pulled ? "sat" : "ended") at <span class="mono strong">@AudioFormat.Hz(notch.FrequencyHz)</span>@OffText(score.OctavesOff).</p>
+                    </div>
+                </div>
+                <table class="mono points">
+                    <caption class="label">Points</caption>
+                    <tbody>
+                        <tr><td>Time</td><td class="num">@(score.Seconds is { } t ? Seconds(t) : "–")</td></tr>
+                        <tr class="total"><td>This ring</td><td class="num">+@score.Points / @score.MaxPoints</td></tr>
+                    </tbody>
+                </table>
+                <p class="muted small points-note">Full points within @Seconds(RingOutScore.FullPointsSeconds), one less every @Seconds(RingOutScore.SecondsPerPoint) after that. A ring counts as pulled once your notch cuts it by @RingOutLevel.PullDb.ToString(CultureInfo.InvariantCulture) dB.</p>
+            </section>
+        }
+
+        <section class="card listen" aria-label="Listen">
+            @if (answered)
+            {
+                <div class="ab-row" role="group" aria-label="Hear the ring again">
+                    <button type="button" id="replay-ring" class="ab b" aria-pressed="@Pressed(_replay == Replay.Ring)" @onclick="() => ReplayAsync(Replay.Ring)">
+                        <span class="ab-key" aria-hidden="true">1</span>
+                        <span class="ab-text"><span class="ab-name">Ring</span><span class="muted small">Without your notch</span></span>
+                    </button>
+                    <button type="button" id="replay-notched" class="ab b" aria-pressed="@Pressed(_replay == Replay.Notched)" @onclick="() => ReplayAsync(Replay.Notched)">
+                        <span class="ab-key" aria-hidden="true">2</span>
+                        <span class="ab-text"><span class="ab-name">With your notch</span><span class="muted small">Where you left it</span></span>
+                    </button>
+                </div>
+            }
+            <div class="toolbar">
+                <PlayButton Id="exercise-play" Playing="Playing" Disabled="@(!Ready || !Listening.IsConfigured)" OnClick="TogglePlaybackAsync" />
+                <span class="muted" aria-live="polite">@StatusText(answered)</span>
+                <LevelMeter />
+            </div>
+        </section>
+
+        <section class="card reveal" aria-label="@(answered ? "The ring and your notch" : "Your notch")">
+            <div class="reveal-head">
+                <div class="legend">
+                    @if (answered)
+                    {
+                        <span><i class="swatch-b"></i>Spectrum</span>
+                    }
+                    <span><i class="swatch-curve"></i>Your notch (@AudioFormat.Db(RingOutLevel.NotchGainDb), Q @AudioFormat.Q(RingOutLevel.NotchQ))</span>
+                </div>
+                @if (!answered)
+                {
+                    <button type="button" id="give-up" class="btn" disabled="@(!_ringStarted)" @onclick="GiveUpAsync">Give up</button>
+                }
+            </div>
+            <SpectrumPlot @key="@($"{question.Index}-{answered}")" @ref="_plot" Options="_plotOptions" InitialBands="@([_notch])" Listener="this" Height="320" />
+            @if (!answered)
+            {
+                <div class="field">
+                    <div class="field-head"><label class="label" for="notch-freq">Notch frequency</label><span class="mono">@AudioFormat.Hz(_notch.FrequencyHz)</span></div>
+                    <input id="notch-freq" type="range" min="0" max="1000" step="1" value="@FrequencyPosition"
+                           aria-valuetext="@AudioFormat.Hz(_notch.FrequencyHz)" @oninput="OnFrequencyInput" />
+                </div>
+                <p class="hidden-note">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3l18 18"></path><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5.5 0 9 5.5 9.5 7a13 13 0 0 1-2.6 3.6"></path><path d="M6.6 6.6C4.4 8 3 10.4 2.5 12c.5 1.5 4 7 9.5 7a9.6 9.6 0 0 0 5.4-1.6"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
+                    No analyser, as with a wedge that starts to ring mid-song: find it by ear. Drag the notch, use the slider, or focus the point and use ← → (Shift for bigger steps).
+                </p>
+            }
+        </section>
+
+        @if (answered)
+        {
+            <div class="after">
+                <section class="card practise" aria-label="What to listen for">
+                    <span class="label accent">Listen for it</span>
+                    <p>Play the ring again and compare it with a tone you know, for example the @AudioFormat.Hz(NearestBand(question.FrequencyHz)) band in the tone generator. Engineers learn the typical ringing frequencies of their wedges and rooms by ear.</p>
+                </section>
+                <div class="next">
+                    <button type="button" id="next" class="btn primary wide tall" disabled="@(_checking || _advancing)" @onclick="NextAsync">
+                        @(_session.CurrentIndex + 1 < _session.QuestionCount ? "Next ring" : "See your results")
+                    </button>
+                    <span class="muted small">or press <kbd>Enter</kbd></span>
+                </div>
+            </div>
+        }
+        else
+        {
+            <p class="shortcuts muted">
+                <span><kbd>Space</kbd> play</span>
+                <span>Arrow keys on the notch point: <kbd>←</kbd> <kbd>→</kbd> sweep, <kbd>Shift</kbd> for bigger steps</span>
+            </p>
+        }
+    }
+
+    @if (EngineError is not null)
+    {
+        <p class="error" role="alert">Audio problem: @EngineError</p>
+    }
+}
+</div>
+
+@code {
+    private enum Replay
+    {
+        None,
+        Ring,
+        Notched,
+    }
+
+    private static readonly IReadOnlyList<string> ShortcutKeys = ["Space", "Enter", "1", "2"];
+    private static readonly LogScale FrequencyScale = LogScale.AudibleFrequencies;
+
+    [SupplyParameterFromQuery(Name = "level")] public int? Level { get; set; }
+
+    private RingOutSession? _session;
+    private ProcessorSpec _notch = new(FilterKind.Peaking, 1000, RingOutLevel.NotchGainDb, RingOutLevel.NotchQ);
+    private PlotOptions _plotOptions = PlotOptions.Spectrum;
+    private SpectrumPlot? _plot;
+    private SourceSpec _source = SourceSpec.PinkNoise;
+    private bool _trackMissing;
+    private bool _checking;
+    private bool _advancing;
+    private ElementReference _verdictHeading;
+    private bool _focusVerdict;
+    private Replay _replay;
+
+    /// <summary>When the current ring starts sounding (Play + its delay); null while no ring is on its way.</summary>
+    private DateTimeOffset? _ringOnset;
+
+    /// <summary>The ring of this question has started at least once, so giving up makes sense.</summary>
+    private bool _ringStarted;
+
+    private CancellationTokenSource? _timeout;
+
+    private string SourceName => Training.Track is { } track && !_trackMissing ? track.Name : "Pink noise";
+
+    private int FrequencyPosition => (int)Math.Round(FrequencyScale.ToUnit(_notch.FrequencyHz) * 1000);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Listening.LoadAsync();
+        if (Listening.Current is not { } setup)
+        {
+            await base.OnInitializedAsync();
+            return;
+        }
+
+        var active = Training.ActiveRingOut;
+        if (active is { AnsweredCount: 0 } && Training.ActiveRecord?.Device != setup.Device)
+        {
+            active = await Training.StartRingOutAsync(active.Level, Training.Track);
+        }
+
+        _session = active ?? await Training.StartRingOutAsync(RingOutCatalog.Level(Level ?? 1), track: null);
+        // Before the next await: the page renders while it waits, and the plot must attach with these bands.
+        LoadQuestion();
+        _source = await SourceAsync();
+        await base.OnInitializedAsync();
+    }
+
+    protected override async Task ConfigureEngineAsync()
+    {
+        await Engine.SetSourceAsync(_source);
+        await Engine.SetChainAsync([_notch]);
+        await Engine.SetMonitorAsync(MonitorPath.B);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusVerdict)
+        {
+            _focusVerdict = false;
+            await _verdictHeading.FocusAsync();
+        }
+    }
+
+    protected override ValueTask DisposePageAsync()
+    {
+        CancelTimeout();
+        return ValueTask.CompletedTask;
+    }
+
+    private async Task<SourceSpec> SourceAsync()
+    {
+        _trackMissing = false;
+        if (Training.Track is not { } track)
+        {
+            return SourceSpec.PinkNoise;
+        }
+
+        try
+        {
+            if (await Tracks.GetUrlAsync(track.Id) is { } url)
+            {
+                return SourceSpec.Clip(url, track.GainDb);
+            }
+        }
+        catch (JSException)
+        {
+            // Treated like a missing track.
+        }
+
+        _trackMissing = true;
+        return SourceSpec.PinkNoise;
+    }
+
+    private void LoadQuestion()
+    {
+        if (_session is not { IsFinished: false } session)
+        {
+            return;
+        }
+
+        var question = session.Current;
+        _ringOnset = null;
+        _ringStarted = false;
+        _replay = Replay.None;
+        if (session.IsCurrentAnswered)
+        {
+            _notch = session.NotchAt(session.CurrentIndex)!;
+            _plotOptions = new PlotOptions(Editable: false, ShowCurve: true, ShowA: false, ShowB: true, ShowBands: false, FromSettings: true,
+                Markers: [new PlotMarker(question.FrequencyHz, $"Ring · {AudioFormat.Hz(question.FrequencyHz)}", MarkerTone.Bad, Dashed: true)]);
+        }
+        else
+        {
+            _notch = question.NotchStart;
+            _plotOptions = new PlotOptions(Editable: true, ShowCurve: true, ShowA: false, ShowB: false, ShowBands: true, FromSettings: true, LockGain: true, LockQ: true);
+        }
+    }
+
+    // ------------------------------------------------------------ playback and the ring
+
+    /// <summary>
+    /// Play also sets off the ring of an open question; Stop silences both. Decided inside the command
+    /// queue, so two quick clicks play and stop in order instead of both playing.
+    /// </summary>
+    private Task TogglePlaybackAsync() => RunAsync(async () =>
+    {
+        if (Playing)
+        {
+            CancelTimeout();
+            _ringOnset = null;
+            _replay = Replay.None;
+            await StopNowAsync();
+            return;
+        }
+
+        await PlayNowAsync();
+        await StartRingCoreAsync();
+    });
+
+    private Task StartRingAsync() => RunAsync(StartRingCoreAsync);
+
+    /// <summary>Starts the ring of the open question, if playback runs. Call from inside the command queue.</summary>
+    private async Task StartRingCoreAsync()
+    {
+        if (!Playing || _session is not { IsFinished: false, IsCurrentAnswered: false } session)
+        {
+            return;
+        }
+
+        var question = session.Current;
+        var level = session.Level;
+        var delay = TimeSpan.FromSeconds(question.DelaySeconds);
+        await Engine.StartRingAsync(new RingSpec(question.FrequencyHz, question.DelaySeconds, level.StartDb, level.GrowDbPerSecond, RingOutLevel.MaxDb));
+        _ringOnset = Time.GetUtcNow() + delay;
+        _ringStarted = true;
+        WatchRing(question.Index, delay);
+    }
+
+    /// <summary>
+    /// When the ring starts, a notch that already sits on it pulls it (pull detection otherwise only
+    /// runs when the notch moves). A ring nobody pulls ends the question as missed after the timeout.
+    /// </summary>
+    private void WatchRing(int questionIndex, TimeSpan untilOnset)
+    {
+        CancelTimeout();
+        var cts = new CancellationTokenSource();
+        _timeout = cts;
+        var token = cts.Token;
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                await Task.Delay(untilOnset, Time, token);
+                if (!IsOpen(questionIndex))
+                {
+                    return;
+                }
+
+                await CheckPullAsync();
+                StateHasChanged();
+                if (!IsOpen(questionIndex))
+                {
+                    return;
+                }
+
+                await Task.Delay(RingOutLevel.Timeout, Time, token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            if (IsOpen(questionIndex))
+            {
+                await EndQuestionAsync(seconds: null);
+                StateHasChanged();
+            }
+        });
+    }
+
+    private bool IsOpen(int questionIndex) =>
+        _session is { IsFinished: false, IsCurrentAnswered: false } s && s.CurrentIndex == questionIndex;
+
+    private void CancelTimeout()
+    {
+        _timeout?.Cancel();
+        _timeout?.Dispose();
+        _timeout = null;
+    }
+
+    // ------------------------------------------------------------ the notch
+
+    public Task OnBandSelectedAsync(int index) => Task.CompletedTask;
+
+    /// <summary>The plot has moved the notch in the audio already; here we check whether it pulled the ring.</summary>
+    public Task OnBandChangedAsync(int index, ProcessorSpec band, bool final) => InvokeAsync(async () =>
+    {
+        if (_session is not { IsFinished: false, IsCurrentAnswered: false } || index != 0)
+        {
+            return;
+        }
+
+        _notch = band;
+        await CheckPullAsync();
+        StateHasChanged();
+    });
+
+    private Task OnFrequencyInput(ChangeEventArgs e) =>
+        double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var p)
+            ? MoveNotchAsync(EqBands.RoundFrequency(FrequencyScale.FromUnit(p / 1000)))
+            : Task.CompletedTask;
+
+    private async Task MoveNotchAsync(double hz)
+    {
+        if (_session is not { IsFinished: false, IsCurrentAnswered: false })
+        {
+            return;
+        }
+
+        _notch = _notch with { FrequencyHz = hz };
+        await RunAsync(async () =>
+        {
+            if (_plot is not null)
+            {
+                await _plot.SetBandsAsync([_notch], 0);
+            }
+            else
+            {
+                await Engine.SetChainAsync([_notch]);
+            }
+        });
+        await CheckPullAsync();
+    }
+
+    /// <summary>Once the ring sounds, a notch that cuts it enough breaks the loop: the ring dies away.</summary>
+    private async Task CheckPullAsync()
+    {
+        if (_ringOnset is not { } onset || _session is not { IsFinished: false, IsCurrentAnswered: false } session)
+        {
+            return;
+        }
+
+        var now = Time.GetUtcNow();
+        if (now >= onset && RingOutSession.Pulls(_notch, session.Current.FrequencyHz))
+        {
+            await EndQuestionAsync((now - onset).TotalSeconds);
+        }
+    }
+
+    private Task GiveUpAsync() => EndQuestionAsync(seconds: null);
+
+    /// <summary>Ends the question: pulled after <paramref name="seconds"/>, or missed.</summary>
+    private async Task EndQuestionAsync(double? seconds)
+    {
+        if (_checking || _session is not { IsFinished: false, IsCurrentAnswered: false })
+        {
+            return;
+        }
+
+        _checking = true;
+        try
+        {
+            CancelTimeout();
+            _ringOnset = null;
+            var (_, saved) = Training.AnswerRingOut(_notch, seconds);
+            LoadQuestion();
+            _focusVerdict = true;
+            await RunAsync(async () => await Engine.StopRingAsync());
+            await saved;
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
+
+    // ------------------------------------------------------------ after the answer
+
+    /// <summary>Plays the ring again at a steady level, with or without the notch, to compare.</summary>
+    private Task ReplayAsync(Replay replay) => RunAsync(async () =>
+    {
+        if (_session is not { IsCurrentAnswered: true } session)
+        {
+            return;
+        }
+
+        _replay = replay;
+        await Engine.SetChainAsync([replay == Replay.Ring ? _notch with { GainDb = 0 } : _notch]);
+        if (!Playing)
+        {
+            await PlayNowAsync();
+        }
+
+        await Engine.StartRingAsync(new RingSpec(session.Current.FrequencyHz, 0, RingOutLevel.MaxDb - 6, 0, RingOutLevel.MaxDb - 6));
+    });
+
+    private async Task NextAsync()
+    {
+        // _advancing is set before the first await, so a second click or Enter can't advance twice.
+        if (_checking || _advancing || _session is not { IsCurrentAnswered: true })
+        {
+            return;
+        }
+
+        _advancing = true;
+        try
+        {
+            await RunAsync(async () => await Engine.StopRingAsync());
+            if (Training.Next())
+            {
+                LoadQuestion();
+                await RunAsync(async () => await Engine.SetChainAsync([_notch]));
+                await StartRingAsync();
+            }
+            else
+            {
+                await StopAsync();
+            }
+        }
+        finally
+        {
+            _advancing = false;
+        }
+    }
+
+    private async Task RestartAsync(RingOutLevel level)
+    {
+        _session = await Training.StartRingOutAsync(level, _trackMissing ? null : Training.Track);
+        LoadQuestion();
+        await RunAsync(async () => await Engine.SetChainAsync([_notch]));
+    }
+
+    private void EndSession()
+    {
+        CancelTimeout();
+        Training.End();
+        Navigation.NavigateTo("train");
+    }
+
+    private async Task OnShortcutAsync(string key)
+    {
+        if (_session is not { IsFinished: false } session)
+        {
+            return;
+        }
+
+        switch (key)
+        {
+            case "Space" when Ready && Listening.IsConfigured:
+                await TogglePlaybackAsync();
+                break;
+            case "1" when session.IsCurrentAnswered:
+                await ReplayAsync(Replay.Ring);
+                break;
+            case "2" when session.IsCurrentAnswered:
+                await ReplayAsync(Replay.Notched);
+                break;
+            case "Enter" when session.IsCurrentAnswered:
+                await NextAsync();
+                break;
+        }
+    }
+
+    // ------------------------------------------------------------ text
+
+    private string StatusText(bool answered) =>
+        answered ? $"{SourceName}. Play the ring again to compare."
+        : !Playing ? $"{SourceName}. Press play: within a few seconds a ring starts to build up."
+        : $"{SourceName} is playing. Listen for the ring and pull it.";
+
+    private static string OffText(double octaves)
+    {
+        var off = Math.Abs(octaves);
+        if (off < 1.0 / 48)
+        {
+            return ", right on it";
+        }
+
+        return $", {AudioFormat.OctaveFraction(octaves)} {(octaves > 0 ? "above" : "below")} it";
+    }
+
+    private static double NearestBand(double hz) => OctaveBands.Iso[OctaveBands.NearestIndex(hz, OctaveBands.Iso)].CenterHz;
+
+    private static string Seconds(double s) => $"{s.ToString("0.0", CultureInfo.InvariantCulture)} s";
+
+    private int PulledCount() => Enumerable.Range(0, _session!.QuestionCount).Count(i => _session.ScoreAt(i)?.Pulled == true);
+
+    private double? AverageSeconds()
+    {
+        var times = Enumerable.Range(0, _session!.QuestionCount).Select(i => _session.ScoreAt(i)?.Seconds).OfType<double>().ToList();
+        return times.Count == 0 ? null : times.Average();
+    }
+
+    private string SummaryTitle()
+    {
+        var share = _session!.MaxPoints == 0 ? 0 : (double)_session.Points / _session.MaxPoints;
+        var percent = Math.Round(share * 100).ToString(CultureInfo.InvariantCulture);
+        return share switch
+        {
+            >= 0.8 => $"{percent} %: quick hands, ready for the next level",
+            >= 0.5 => $"{percent} %: getting there",
+            _ => $"{percent} %: keep practising; the tone generator helps you learn where frequencies sit",
+        };
+    }
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+}

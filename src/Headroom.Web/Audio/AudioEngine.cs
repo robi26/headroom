@@ -28,6 +28,12 @@ public sealed class AudioEngine(IJSRuntime js) : IAudioEngine, IAsyncDisposable
     public async ValueTask SetLevelMatchAsync(double pathBGainDb) =>
         await (await EngineAsync()).InvokeVoidAsync("setLevelMatch", pathBGainDb);
 
+    public async ValueTask StartRingAsync(RingSpec ring) =>
+        await (await EngineAsync()).InvokeVoidAsync("startRing", ring);
+
+    public async ValueTask StopRingAsync() =>
+        await (await EngineAsync()).InvokeVoidAsync("stopRing");
+
     public async ValueTask SetOutputLevelAsync(double levelDb) =>
         await (await EngineAsync()).InvokeVoidAsync("setOutputLevel", levelDb);
 

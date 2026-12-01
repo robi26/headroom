@@ -58,6 +58,7 @@ export class AnalyzerPlot {
   private curve = new Float32Array(0);
   private bandCurve = new Float32Array(0);
   private prefixCurve = new Float32Array(0);
+  private referenceCurve = new Float32Array(0);
 
   private frame = 0;
   private lastFrameTime = 0;
@@ -178,6 +179,7 @@ export class AnalyzerPlot {
     this.curve = new Float32Array(count);
     this.bandCurve = new Float32Array(count);
     this.prefixCurve = new Float32Array(count);
+    this.referenceCurve = new Float32Array(count);
     this.positionNodes();
     this.positionDbLabels();
     this.positionMarkers();
@@ -394,8 +396,9 @@ export class AnalyzerPlot {
       if (this.options.showA) this.drawSpectrum(analysers.a, this.levelsA, this.peaksA, dt, this.theme.a, false);
     }
 
-    if (this.options.showCurve && this.options.prefix) {
-      this.drawWithPrefix(this.options.prefix);
+    const { prefix, reference, fromSettings } = this.options;
+    if (this.options.showCurve && (prefix || reference || fromSettings)) {
+      this.drawFromSettings(prefix ?? [], reference ?? null);
     } else if (this.options.showCurve && this.engine.getChainResponse(this.columns, this.curve)) {
       if (this.options.showBands !== false) this.drawBands();
       this.strokeCurve(this.curve, this.theme.text, 2.5, []);
@@ -513,12 +516,16 @@ export class AnalyzerPlot {
   }
 
   /**
-   * Curves for a chain with a hidden prefix, computed from the settings: the user's bands and their
-   * sum; with showPrefix also the hidden curve (dashed) and what is left after both, as an area.
+   * Curves computed from the settings, not read from the chain (which may hold a hidden prefix, or
+   * another EQ altogether): the user's bands and their sum; with showPrefix also the hidden prefix
+   * (dashed) and what is left after both, as an area; and a reference curve, dashed in the A colour.
    */
-  private drawWithPrefix(prefix: ProcessorSpec[]): void {
+  private drawFromSettings(prefix: ProcessorSpec[], reference: ProcessorSpec[] | null): void {
     if (!this.engine.getSpecResponse(this.bands, this.columns, this.curve)) return;
-    if (this.options.showPrefix && this.engine.getSpecResponse(prefix, this.columns, this.prefixCurve)) {
+    if (reference && this.engine.getSpecResponse(reference, this.columns, this.referenceCurve)) {
+      this.strokeCurve(this.referenceCurve, this.theme.a, 2, [7, 5]);
+    }
+    if (prefix.length > 0 && this.options.showPrefix && this.engine.getSpecResponse(prefix, this.columns, this.prefixCurve)) {
       const left = this.bandCurve;
       for (let i = 0; i < left.length; i++) left[i] = (this.prefixCurve[i] ?? 0) + (this.curve[i] ?? 0);
       this.fillCurve(left, withAlpha(this.theme.near, 0.3));

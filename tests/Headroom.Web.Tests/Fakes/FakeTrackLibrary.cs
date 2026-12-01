@@ -26,7 +26,18 @@ public sealed class FakeTrackLibrary : ITrackLibrary
         return Task.FromResult(track);
     }
 
-    public Task<IReadOnlyList<TrackInfo>> ListAsync() => Task.FromResult<IReadOnlyList<TrackInfo>>([.. Tracks]);
+    /// <summary>When set, ListAsync waits for it, like a slow IndexedDB read.</summary>
+    public TaskCompletionSource? ListGate { get; set; }
+
+    public async Task<IReadOnlyList<TrackInfo>> ListAsync()
+    {
+        if (ListGate is not null)
+        {
+            await ListGate.Task;
+        }
+
+        return [.. Tracks];
+    }
 
     public async Task<string?> GetUrlAsync(Guid id)
     {

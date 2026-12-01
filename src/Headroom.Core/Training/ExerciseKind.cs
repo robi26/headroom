@@ -14,6 +14,12 @@ public enum ExerciseKind
 
     /// <summary>A hidden EQ changes the sound; set an EQ that undoes it.</summary>
     [JsonStringEnumMemberName("eq-correction")] EqCorrection,
+
+    /// <summary>A feedback-like ring builds up; pull it with a notch, fast (FOH, ADR-0013).</summary>
+    [JsonStringEnumMemberName("ring-out")] RingOut,
+
+    /// <summary>Set a console high-pass to match a hidden one (FOH, ADR-0013).</summary>
+    [JsonStringEnumMemberName("high-pass")] HighPass,
 }
 
 /// <summary>Whether an EQ band was boosted or cut.</summary>

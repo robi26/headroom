@@ -193,7 +193,7 @@ public class CorrectionExerciseTests : WebTestContext
         Render<CorrectionExercise>();
 
         Assert.Equal(5, Training.ActiveCorrection!.Level.Number);
-        Assert.Null(Training.CorrectionTrack);
+        Assert.Null(Training.Track);
         Assert.Equal(2, Plot.InitialBands.Count);
     }
 

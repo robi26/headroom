@@ -1,0 +1,491 @@
+@page "/train/high-pass"
+@inherits AudioPageBase
+@implements IPlotListener
+@inject TrainingService Training
+@inject ITrackLibrary Tracks
+@inject NavigationManager Navigation
+@using System.Globalization
+@using Headroom.Core.Eq
+@using Headroom.Core.Formatting
+@using Headroom.Core.Frequencies
+@using Headroom.Web.Storage
+
+<PageTitle>High-pass · Headroom</PageTitle>
+
+<div class="exercise-page">
+@if (_session is null)
+{
+    <div class="titles">
+        <span class="label path-a">Train · High-pass</span>
+        <h1>First, your listening setup</h1>
+    </div>
+    <ListeningNotice />
+}
+else
+{
+    var level = _session.Level;
+
+    <KeyboardShortcuts Keys="ShortcutKeys" OnKey="OnShortcutAsync" />
+
+    <div class="page-head">
+        <div class="titles">
+            <span class="label path-a">Train · High-pass</span>
+            <h1>@(_session.IsFinished ? "Session complete" : $"Question {_session.CurrentIndex + 1} of {_session.QuestionCount}")</h1>
+            <span class="mono muted small">Level @level.Number · @level.Summary · @SourceName</span>
+        </div>
+        <div class="toolbar">
+            <span class="mono score" aria-live="polite">Score <strong>@_session.Points</strong></span>
+            @if (!_session.IsFinished)
+            {
+                <button type="button" id="end-session" class="btn" @onclick="EndSession">End session</button>
+            }
+        </div>
+    </div>
+
+    @if (!Listening.IsConfigured)
+    {
+        <ListeningNotice />
+    }
+
+    <SessionProgressBar Verdicts="@([.. Enumerable.Range(0, _session.QuestionCount).Select(i => _session.ScoreAt(i)?.Verdict)])" Current="_session.CurrentIndex" />
+
+    @if (Training.StorageError is not null)
+    {
+        <p class="error" role="alert">@Training.StorageError</p>
+    }
+    @if (_trackMissing)
+    {
+        <p class="error" role="alert">The track of this session is no longer in your library, so pink noise plays instead.</p>
+    }
+
+    @if (_session.IsFinished)
+    {
+        <section class="card summary" aria-labelledby="summary-title">
+            <div class="summary-score">
+                <span class="mono big">@_session.Points<span class="muted"> / @_session.MaxPoints</span></span>
+                <h2 id="summary-title">@SummaryTitle()</h2>
+            </div>
+            <table class="mono answers">
+                <caption class="label">Your high-passes</caption>
+                <thead><tr><th scope="col">#</th><th scope="col">Reference</th><th scope="col">Yours</th><th scope="col" class="num">Off by</th><th scope="col" class="num">Points</th></tr></thead>
+                <tbody>
+                    @for (var i = 0; i < _session.QuestionCount; i++)
+                    {
+                        var s = _session.ScoreAt(i)!;
+                        <tr class="@VerdictDisplay.CssClass(s.Verdict)">
+                            <td>@(i + 1)</td>
+                            <td>@AudioFormat.Hz(_session.Questions[i].Hidden.FrequencyHz)</td>
+                            <td>@AudioFormat.Hz(_session.AnswerAt(i)!.FrequencyHz)</td>
+                            <td class="num">@Octaves(s.OctavesOff)</td>
+                            <td class="num"><span class="sr-only">@VerdictDisplay.Name(s.Verdict), </span>@s.Points / @s.MaxPoints</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="toolbar">
+                <button type="button" id="again" class="btn primary" @onclick="() => RestartAsync(level)">Again at level @level.Number</button>
+                @if (HighPassCatalog.NextLevel(level) is { } next)
+                {
+                    <button type="button" id="next-level" class="btn" @onclick="() => RestartAsync(next)">Try level @next.Number</button>
+                }
+                <a class="btn" href="train" @onclick="EndSession" @onclick:preventDefault>Back to Train</a>
+            </div>
+        </section>
+    }
+    else
+    {
+        var answered = _session.IsCurrentAnswered;
+        var question = _session.Current;
+
+        @if (answered)
+        {
+            var score = _session.ScoreAt(_session.CurrentIndex)!;
+            <section class="card verdict" aria-labelledby="verdict-title">
+                <div class="verdict-main">
+                    <span class="verdict-mark @VerdictDisplay.CssClass(score.Verdict)" aria-hidden="true">@VerdictDisplay.Mark(score.Verdict)</span>
+                    <div class="verdict-text">
+                        <h2 id="verdict-title" tabindex="-1" @ref="_verdictHeading">@VerdictTitle(score)</h2>
+                        <p class="muted">The reference HPF was at <span class="mono strong">@AudioFormat.Hz(question.Hidden.FrequencyHz)</span>, yours at <span class="mono strong">@AudioFormat.Hz(_hpf.FrequencyHz)</span>, both @HighPass.SlopeName(level.Kind).</p>
+                    </div>
+                </div>
+                <table class="mono points">
+                    <caption class="label">Points</caption>
+                    <tbody>
+                        <tr><td>Off by</td><td class="num">@Octaves(score.OctavesOff)</td></tr>
+                        <tr class="total"><td>This question</td><td class="num">+@score.Points / @score.MaxPoints</td></tr>
+                    </tbody>
+                </table>
+                <p class="muted small points-note">Full points within @Octaves(level.FullPointsOctaves); none from one octave off.</p>
+            </section>
+        }
+
+        <section class="card listen" aria-label="Listen">
+            <div class="ab-row" role="group" aria-label="Listen to">
+                @foreach (var option in ListenOptions)
+                {
+                    var o = option;
+                    <button type="button" id="@($"listen-{o.Id}")" class="ab @(o.Listen == Listen.Original ? "a" : "b")" aria-pressed="@(_listen == o.Listen ? "true" : "false")" @onclick="() => SetListenAsync(o.Listen)">
+                        <span class="ab-key" aria-hidden="true">@o.Key</span>
+                        <span class="ab-text"><span class="ab-name">@o.Name</span><span class="muted small">@o.Detail</span></span>
+                    </button>
+                }
+            </div>
+            <div class="toolbar">
+                <PlayButton Id="exercise-play" Playing="Playing" Disabled="@(!Ready || !Listening.IsConfigured)" OnClick="TogglePlayAsync" />
+                <span class="muted">@SourceName, looping. Listen to the low end and how full the sound is, not to the level.</span>
+                <LevelMeter />
+            </div>
+        </section>
+
+        <section class="card reveal" aria-label="@(answered ? "Reference and your high-pass" : "Your high-pass")">
+            <div class="reveal-head">
+                <div class="legend">
+                    @if (answered)
+                    {
+                        <span><i class="swatch-reference"></i>Reference HPF</span>
+                    }
+                    <span><i class="swatch-curve"></i>Your HPF (@HighPass.SlopeName(level.Kind))</span>
+                </div>
+            </div>
+            <SpectrumPlot @key="@($"{question.Index}-{answered}")" @ref="_plot" Options="_plotOptions" InitialBands="@([_hpf])" Listener="this" Height="300" />
+            @if (!answered)
+            {
+                <div class="field">
+                    <div class="field-head"><label class="label" for="hpf-freq">Your HPF</label><span class="mono">@AudioFormat.Hz(_hpf.FrequencyHz)</span></div>
+                    <input id="hpf-freq" type="range" min="0" max="1000" step="1" value="@FrequencyPosition"
+                           aria-valuetext="@AudioFormat.Hz(_hpf.FrequencyHz)" @oninput="OnFrequencyInput" />
+                </div>
+                <p class="hidden-note">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3l18 18"></path><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5.5 0 9 5.5 9.5 7a13 13 0 0 1-2.6 3.6"></path><path d="M6.6 6.6C4.4 8 3 10.4 2.5 12c.5 1.5 4 7 9.5 7a9.6 9.6 0 0 0 5.4-1.6"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
+                    Your HPF starts at the bottom, like a console's when you switch it in. Sweep it up until Yours sounds like the Reference; switch to Original to hear what both take away.
+                </p>
+            }
+        </section>
+
+        @if (answered)
+        {
+            <div class="after">
+                <section class="card practise" aria-label="What to listen for">
+                    <span class="label accent">Listen for it</span>
+                    <p>Switch between Original and Reference: below the corner the rumble and boom go first, then the body of the sound. At soundcheck, sweep a vocal's HPF up until it starts to thin, then back off a little.</p>
+                </section>
+                <div class="next">
+                    <button type="button" id="next" class="btn primary wide tall" disabled="@_checking" @onclick="NextAsync">
+                        @(_session.CurrentIndex + 1 < _session.QuestionCount ? "Next question" : "See your results")
+                    </button>
+                    <span class="muted small">or press <kbd>Enter</kbd></span>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="footer">
+                <p class="shortcuts muted">
+                    <span><kbd>Space</kbd> play</span>
+                    <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> original / reference / yours</span>
+                    <span><kbd>Enter</kbd> check</span>
+                </p>
+                <button type="button" id="check" class="btn primary wide" disabled="@_checking" @onclick="CheckAsync">Check my HPF</button>
+            </div>
+        }
+    }
+
+    @if (EngineError is not null)
+    {
+        <p class="error" role="alert">Audio problem: @EngineError</p>
+    }
+}
+</div>
+
+@code {
+    private enum Listen
+    {
+        Original,
+        Reference,
+        Yours,
+    }
+
+    private sealed record ListenOption(Listen Listen, string Id, string Key, string Name, string Detail);
+
+    private static readonly IReadOnlyList<ListenOption> ListenOptions =
+    [
+        new(Listen.Original, "original", "1", "Original", "No high-pass"),
+        new(Listen.Reference, "reference", "2", "Reference", "With the hidden HPF"),
+        new(Listen.Yours, "yours", "3", "Yours", "With your HPF"),
+    ];
+
+    private static readonly IReadOnlyList<string> ShortcutKeys = ["Space", "Enter", "1", "2", "3"];
+    private static readonly LogScale FrequencyScale = LogScale.AudibleFrequencies;
+
+    [SupplyParameterFromQuery(Name = "level")] public int? Level { get; set; }
+
+    private HighPassSession? _session;
+    private ProcessorSpec _hpf = HighPass.Of(FilterKind.HighPass24, HighPassLevel.StartHz);
+    private Listen _listen = Listen.Yours;
+    private PlotOptions _plotOptions = PlotOptions.Spectrum;
+    private SpectrumPlot? _plot;
+    private SourceSpec _source = SourceSpec.PinkNoise;
+    private bool _trackMissing;
+    private bool _checking;
+    private ElementReference _verdictHeading;
+    private bool _focusVerdict;
+
+    private string SourceName => Training.Track is { } track && !_trackMissing ? track.Name : "Pink noise";
+
+    private int FrequencyPosition => (int)Math.Round(FrequencyScale.ToUnit(_hpf.FrequencyHz) * 1000);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Listening.LoadAsync();
+        if (Listening.Current is not { } setup)
+        {
+            await base.OnInitializedAsync();
+            return;
+        }
+
+        var active = Training.ActiveHighPass;
+        if (active is { AnsweredCount: 0 } && Training.ActiveRecord?.Device != setup.Device)
+        {
+            active = await Training.StartHighPassAsync(active.Level, Training.Track);
+        }
+
+        _session = active ?? await Training.StartHighPassAsync(HighPassCatalog.Level(Level ?? 1), track: null);
+        // Before the next await: the page renders while it waits, and the plot must attach with these bands.
+        LoadQuestion();
+        _source = await SourceAsync();
+        await base.OnInitializedAsync();
+    }
+
+    protected override async Task ConfigureEngineAsync()
+    {
+        await Engine.SetSourceAsync(_source);
+        if (_session is { IsFinished: false })
+        {
+            await ApplyListenAsync();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusVerdict)
+        {
+            _focusVerdict = false;
+            await _verdictHeading.FocusAsync();
+        }
+    }
+
+    private async Task<SourceSpec> SourceAsync()
+    {
+        _trackMissing = false;
+        if (Training.Track is not { } track)
+        {
+            return SourceSpec.PinkNoise;
+        }
+
+        try
+        {
+            if (await Tracks.GetUrlAsync(track.Id) is { } url)
+            {
+                return SourceSpec.Clip(url, track.GainDb);
+            }
+        }
+        catch (JSException)
+        {
+            // Treated like a missing track.
+        }
+
+        _trackMissing = true;
+        return SourceSpec.PinkNoise;
+    }
+
+    private void LoadQuestion()
+    {
+        if (_session is not { IsFinished: false } session)
+        {
+            return;
+        }
+
+        var question = session.Current;
+        if (session.IsCurrentAnswered)
+        {
+            _hpf = session.AnswerAt(session.CurrentIndex)!;
+            _plotOptions = new PlotOptions(Editable: false, ShowCurve: true, ShowA: false, ShowB: false, ShowBands: false, FromSettings: true,
+                Reference: [question.Hidden],
+                Markers: [new PlotMarker(question.Hidden.FrequencyHz, $"Reference · {AudioFormat.Hz(question.Hidden.FrequencyHz)}", MarkerTone.Good)]);
+        }
+        else
+        {
+            _hpf = question.Start;
+            _listen = Listen.Yours;
+            _plotOptions = new PlotOptions(Editable: true, ShowCurve: true, ShowA: false, ShowB: false, ShowBands: false, FromSettings: true, LockGain: true, LockQ: true);
+        }
+    }
+
+    // ------------------------------------------------------------ listening
+
+    /// <summary>Reference and Yours both play on path B, so switching only glides the corner (no clicks, same position).</summary>
+    private async Task ApplyListenAsync()
+    {
+        var question = _session!.Current;
+        await Engine.SetChainAsync([_listen == Listen.Reference ? question.Hidden : _hpf]);
+        await Engine.SetMonitorAsync(_listen == Listen.Original ? MonitorPath.A : MonitorPath.B);
+    }
+
+    private Task SetListenAsync(Listen listen) => RunAsync(async () =>
+    {
+        if (_session is { IsFinished: false })
+        {
+            _listen = listen;
+            await ApplyListenAsync();
+        }
+    });
+
+    // ------------------------------------------------------------ the user's HPF
+
+    public Task OnBandSelectedAsync(int index) => Task.CompletedTask;
+
+    /// <summary>The plot has put the user's HPF on path B already, so "Yours" is what plays now.</summary>
+    public Task OnBandChangedAsync(int index, ProcessorSpec band, bool final) => InvokeAsync(() =>
+    {
+        if (_session is not { IsFinished: false, IsCurrentAnswered: false } || index != 0)
+        {
+            return;
+        }
+
+        _hpf = band;
+        if (_listen == Listen.Reference)
+        {
+            _listen = Listen.Yours;
+        }
+
+        StateHasChanged();
+    });
+
+    private Task OnFrequencyInput(ChangeEventArgs e) =>
+        double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var p)
+            ? MoveAsync(EqBands.RoundFrequency(FrequencyScale.FromUnit(p / 1000)))
+            : Task.CompletedTask;
+
+    private Task MoveAsync(double hz) => RunAsync(async () =>
+    {
+        if (_session is not { IsFinished: false, IsCurrentAnswered: false })
+        {
+            return;
+        }
+
+        _hpf = _hpf with { FrequencyHz = hz };
+        if (_listen == Listen.Reference)
+        {
+            _listen = Listen.Yours;
+        }
+
+        if (_plot is not null)
+        {
+            await _plot.SetBandsAsync([_hpf], 0);
+        }
+
+        await ApplyListenAsync();
+    });
+
+    // ------------------------------------------------------------ checking and moving on
+
+    private async Task CheckAsync()
+    {
+        if (_checking || _session is not { IsFinished: false, IsCurrentAnswered: false })
+        {
+            return;
+        }
+
+        _checking = true;
+        try
+        {
+            var (_, saved) = Training.AnswerHighPass(_hpf);
+            LoadQuestion();
+            _focusVerdict = true;
+            await SetListenAsync(_listen);
+            await saved;
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
+
+    private async Task NextAsync()
+    {
+        if (_checking || _session is not { IsCurrentAnswered: true })
+        {
+            return;
+        }
+
+        if (Training.Next())
+        {
+            LoadQuestion();
+            await RunAsync(ApplyListenAsync);
+        }
+        else
+        {
+            await StopAsync();
+        }
+    }
+
+    private async Task RestartAsync(HighPassLevel level)
+    {
+        _session = await Training.StartHighPassAsync(level, _trackMissing ? null : Training.Track);
+        LoadQuestion();
+        await RunAsync(ApplyListenAsync);
+    }
+
+    private void EndSession()
+    {
+        Training.End();
+        Navigation.NavigateTo("train");
+    }
+
+    private async Task OnShortcutAsync(string key)
+    {
+        if (_session is not { IsFinished: false } session)
+        {
+            return;
+        }
+
+        switch (key)
+        {
+            case "Space" when Ready && Listening.IsConfigured:
+                await TogglePlayAsync();
+                break;
+            case "1" or "2" or "3":
+                await SetListenAsync(ListenOptions[key[0] - '1'].Listen);
+                break;
+            case "Enter" when session.IsCurrentAnswered:
+                await NextAsync();
+                break;
+            case "Enter":
+                await CheckAsync();
+                break;
+        }
+    }
+
+    // ------------------------------------------------------------ text
+
+    private static string VerdictTitle(HighPassScore score) => score.Verdict switch
+    {
+        Verdict.Correct => "Matched",
+        Verdict.Close => $"Close: {Octaves(score.OctavesOff)} too {(score.OctavesOff > 0 ? "high" : "low")}",
+        _ => $"Not quite: {Octaves(score.OctavesOff)} too {(score.OctavesOff > 0 ? "high" : "low")}",
+    };
+
+    private static string Octaves(double octaves) => AudioFormat.OctaveFraction(octaves);
+
+    private string SummaryTitle()
+    {
+        var share = _session!.MaxPoints == 0 ? 0 : (double)_session.Points / _session.MaxPoints;
+        var percent = Math.Round(share * 100).ToString(CultureInfo.InvariantCulture);
+        return share switch
+        {
+            >= 0.8 => $"{percent} %: ready for the next level",
+            >= 0.5 => $"{percent} %: getting there",
+            _ => $"{percent} %: keep practising; switch to Original more often to hear what the filter takes away",
+        };
+    }
+}

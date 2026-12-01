@@ -1,7 +1,7 @@
 import { fillPinkNoise } from './pinkNoise';
 import { dbToGain } from './decibels';
 import { clamp } from './scales';
-import type { EngineStatus, LimiterKind, MonitorPath, ProcessorSpec, SourceSpec } from './types';
+import type { EngineStatus, FilterKind, LimiterKind, MonitorPath, ProcessorSpec, RingSpec, SourceSpec } from './types';
 
 /** A/B crossfade and play/stop/source-change fade length (ADR-0003, ADR-0008). */
 export const FADE_SECONDS = 0.02;
@@ -25,6 +25,9 @@ export const FREQUENCY_TIME_CONSTANT = 0.015;
  */
 export const GRAPH_SAMPLE_RATE = 48000;
 const PINK_NOISE_SECONDS = 10;
+/** Stage Qs of a 4th-order Butterworth high-pass (24 dB/oct); C#: HighPass.Butterworth4Qs. */
+export const BUTTERWORTH4_QS = [0.5412, 1.3066];
+const RING_FADE_IN_SECONDS = 0.05;
 const ANALYSER_FFT_SIZE = 8192;
 const METER_FFT_SIZE = 2048;
 
@@ -82,7 +85,8 @@ export class AudioEngine {
   private master!: GainNode;
   private analysers: Analysers | null = null;
   private limiterKind: LimiterKind = 'fallback';
-  private chain: BiquadFilterNode[] = [];
+  /** One entry per processor; a 24 dB/oct high-pass has two stages. */
+  private chain: BiquadFilterNode[][] = [];
   private chainSpecs: ProcessorSpec[] = [];
   private voice: Voice | null = null;
   private pinkBuffer: AudioBuffer | null = null;
@@ -162,7 +166,7 @@ export class AudioEngine {
       const sameShape =
         specs.length === this.chainSpecs.length && specs.every((p, i) => p.kind === this.chainSpecs[i]?.kind);
       if (sameShape) {
-        specs.forEach((spec, i) => this.applyParams(this.chain[i]!, spec, true));
+        specs.forEach((spec, i) => applyParams(this.chain[i]!, spec, (param, value) => this.glide(param, value)));
       } else {
         this.rebuildChain(specs);
       }
@@ -182,7 +186,7 @@ export class AudioEngine {
     if (!this.ctx) return false;
     outDb.fill(0);
     const { magnitude, phase } = this.responseBuffers(frequencies.length);
-    for (const node of this.chain) {
+    for (const node of this.chain.flat()) {
       node.getFrequencyResponse(frequencies, magnitude, phase);
       for (let i = 0; i < outDb.length; i++) outDb[i] = (outDb[i] ?? 0) + 20 * Math.log10(magnitude[i] ?? 1);
     }
@@ -198,13 +202,15 @@ export class AudioEngine {
     if (!ctx) return false;
     outDb.fill(0);
     const { magnitude, phase } = this.responseBuffers(frequencies.length);
-    specs.forEach((spec, i) => {
-      const node = (this.scratch[i] ??= ctx.createBiquadFilter());
-      node.type = spec.kind;
-      this.applyParams(node, spec, false);
-      node.getFrequencyResponse(frequencies, magnitude, phase);
-      for (let j = 0; j < outDb.length; j++) outDb[j] = (outDb[j] ?? 0) + 20 * Math.log10(magnitude[j] ?? 1);
-    });
+    let used = 0;
+    for (const spec of specs) {
+      const nodes = Array.from({ length: stageCount(spec.kind) }, () => (this.scratch[used++] ??= ctx.createBiquadFilter()));
+      applyParams(nodes, spec, setNow);
+      for (const node of nodes) {
+        node.getFrequencyResponse(frequencies, magnitude, phase);
+        for (let j = 0; j < outDb.length; j++) outDb[j] = (outDb[j] ?? 0) + 20 * Math.log10(magnitude[j] ?? 1);
+      }
+    }
     return true;
   }
 
@@ -212,11 +218,14 @@ export class AudioEngine {
 
   /** Magnitude response of one band in dB. */
   getBandResponse(index: number, frequencies: Float32Array<ArrayBuffer>, outDb: Float32Array): boolean {
-    const node = this.chain[index];
-    if (!node) return false;
+    const nodes = this.chain[index];
+    if (!nodes) return false;
     const { magnitude, phase } = this.responseBuffers(frequencies.length);
-    node.getFrequencyResponse(frequencies, magnitude, phase);
-    for (let i = 0; i < outDb.length; i++) outDb[i] = 20 * Math.log10(magnitude[i] ?? 1);
+    outDb.fill(0);
+    for (const node of nodes) {
+      node.getFrequencyResponse(frequencies, magnitude, phase);
+      for (let i = 0; i < outDb.length; i++) outDb[i] = (outDb[i] ?? 0) + 20 * Math.log10(magnitude[i] ?? 1);
+    }
     return true;
   }
 
@@ -266,10 +275,58 @@ export class AudioEngine {
   }
 
   stop(): void {
+    this.stopRing();
     if (!this.ctx || !this.voice) return;
     this.release(this.voice);
     this.voice = null;
   }
+
+  /**
+   * Starts a feedback-like ring (ADR-0013): a sine into the input, so it passes path B's chain and a
+   * notch there can pull it. It fades in after the delay and grows until {@link stopRing}. A ring
+   * already sounding is replaced.
+   */
+  startRing(spec: RingSpec): void {
+    const ctx = this.requireContext();
+    this.stopRing(0.02);
+    const t = ctx.currentTime + Math.max(0, spec.delaySeconds);
+    const startDb = Math.min(spec.startDb, spec.maxDb);
+    const osc = ctx.createOscillator();
+    osc.frequency.value = spec.frequencyHz;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(dbToGain(startDb), t + RING_FADE_IN_SECONDS);
+    const growSeconds = spec.growDbPerSecond > 0 ? (spec.maxDb - startDb) / spec.growDbPerSecond : 0;
+    if (growSeconds > 0) gain.gain.exponentialRampToValueAtTime(dbToGain(spec.maxDb), t + RING_FADE_IN_SECONDS + growSeconds);
+    osc.connect(gain).connect(this.input);
+    osc.start(t);
+    this.ring = { osc, gain };
+  }
+
+  /** Lets the ring die away (the feedback loop is broken). */
+  stopRing(releaseSeconds = 0.25): void {
+    const ring = this.ring;
+    if (!ring || !this.ctx) return;
+    this.ring = null;
+    const t = this.ctx.currentTime;
+    // Hold the current value (cancelAndHoldAtTime is missing in Firefox), then fade from there.
+    const now = ring.gain.gain.value;
+    ring.gain.gain.cancelScheduledValues(t);
+    ring.gain.gain.setValueAtTime(now, t);
+    ring.gain.gain.setTargetAtTime(0, t, Math.max(0.005, releaseSeconds / 3));
+    ring.osc.onended = () => {
+      ring.osc.disconnect();
+      ring.gain.disconnect();
+    };
+    ring.osc.stop(t + releaseSeconds * 3);
+  }
+
+  get isRinging(): boolean {
+    return this.ring !== null;
+  }
+
+  private ring: { osc: OscillatorNode; gain: GainNode } | null = null;
 
   async dispose(): Promise<void> {
     this.stop();
@@ -318,19 +375,18 @@ export class AudioEngine {
     const ctx = this.requireContext();
     const analysers = this.analysers!;
     this.input.disconnect();
-    this.chain.forEach((node) => node.disconnect());
+    this.chain.flat().forEach((node) => node.disconnect());
 
     this.chain = chain.map((spec) => {
-      const node = ctx.createBiquadFilter();
-      node.type = spec.kind;
-      this.applyParams(node, spec, false);
-      return node;
+      const nodes = Array.from({ length: stageCount(spec.kind) }, () => ctx.createBiquadFilter());
+      applyParams(nodes, spec, setNow);
+      return nodes;
     });
 
     this.input.connect(this.gainA);
     this.input.connect(analysers.a);
     let previous: AudioNode = this.input;
-    for (const node of this.chain) {
+    for (const node of this.chain.flat()) {
       previous.connect(node);
       previous = node;
     }
@@ -338,12 +394,6 @@ export class AudioEngine {
     previous.connect(analysers.b);
   }
 
-  private applyParams(node: BiquadFilterNode, spec: ProcessorSpec, smooth: boolean): void {
-    const set = (param: AudioParam, value: number) => (smooth ? this.glide(param, value) : (param.value = value));
-    set(node.frequency, spec.frequencyHz);
-    set(node.gain, spec.gainDb);
-    set(node.Q, spec.q);
-  }
 
   /**
    * Glides a parameter while audio runs (no clicks). While the context is suspended its clock stands
@@ -514,4 +564,29 @@ function createFallbackLimiter(ctx: AudioContext): DynamicsCompressorNode {
   limiter.attack.value = 0.001;
   limiter.release.value = 0.1;
   return limiter;
+}
+
+/** Filter nodes a processor needs: two for the 24 dB/oct high-pass, one otherwise. */
+export function stageCount(kind: FilterKind): number {
+  return kind === 'highpass24' ? 2 : 1;
+}
+
+/**
+ * Sets a processor's nodes from its spec. Web Audio takes a high-pass's Q in dB (resonance), not as
+ * the linear Q the cookbook and .NET use, so it is converted here.
+ */
+export function applyParams(nodes: BiquadFilterNode[], spec: ProcessorSpec, set: (param: AudioParam, value: number) => void): void {
+  nodes.forEach((node, stage) => {
+    const kind = spec.kind;
+    const highPass = kind === 'highpass' || kind === 'highpass24';
+    node.type = kind === 'highpass24' ? 'highpass' : kind;
+    set(node.frequency, spec.frequencyHz);
+    set(node.gain, highPass ? 0 : spec.gainDb);
+    const q = spec.kind === 'highpass24' ? (BUTTERWORTH4_QS[stage] ?? 0.7071) : spec.q;
+    set(node.Q, highPass ? 20 * Math.log10(q) : q);
+  });
+}
+
+function setNow(param: AudioParam, value: number): void {
+  param.value = value;
 }
