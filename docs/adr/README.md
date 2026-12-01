@@ -26,3 +26,4 @@ We record every significant decision as an ADR. Format is a light [MADR](https:/
 | 0011 | [Analyzer and engine refinements from building M1](0011-analyzer-and-engine-refinements.md) | Accepted |
 | 0012 | [EQ correction exercise](0012-eq-correction-exercise.md) | Proposed |
 | 0013 | [Front-of-house focus: ring out and high-pass exercises](0013-foh-focus-ring-out-and-high-pass.md) | Proposed |
+| 0014 | [Localisation: English and German](0014-localization.md) | Proposed |

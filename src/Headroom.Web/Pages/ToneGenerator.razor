@@ -6,14 +6,14 @@
 @using Headroom.Core.Frequencies
 @using System.Globalization
 
-<PageTitle>Tone generator · Headroom</PageTitle>
+<PageTitle>@L["Tone.Title"] · Headroom</PageTitle>
 
 <BackToSession Slug="@Back" />
 
 <div class="page-head">
     <div class="titles">
-        <span class="label">Explore · Sine tone</span>
-        <h1>Tone generator</h1>
+        <span class="label">@L["Tone.Label"]</span>
+        <h1>@L["Tone.Title"]</h1>
     </div>
 </div>
 
@@ -24,24 +24,24 @@
 
 @if (_experimentError is not null)
 {
-    <p class="error" role="alert">The guided experiment could not be loaded, so the tone generator starts at 1 kHz. @_experimentError</p>
+    <p class="error" role="alert">@L["Tone.ExperimentError", _experimentError ?? ""]</p>
 }
 
 <div class="layout">
     <div class="main">
-        <section class="card readout" aria-label="Tone">
+        <section class="card readout" aria-label="@L["Tone.Region"]">
             <div class="big">
                 <span class="mono frequency" aria-live="polite">@AudioFormat.Hz(_frequencyHz)</span>
                 <dl class="facts">
-                    <div><dt class="label">Nearest note</dt><dd class="mono">@Notes.Nearest(_frequencyHz)</dd></div>
-                    <div><dt class="label">Wavelength in air</dt><dd class="mono">@AudioFormat.Length(Notes.WavelengthMetres(_frequencyHz))</dd></div>
-                    <div><dt class="label">Octave band</dt><dd class="mono">@AudioFormat.Hz(OctaveBands.Iso[OctaveBands.NearestIndex(_frequencyHz, OctaveBands.Iso)].CenterHz)</dd></div>
+                    <div><dt class="label">@L["Tone.NearestNote"]</dt><dd class="mono">@Notes.Nearest(_frequencyHz)</dd></div>
+                    <div><dt class="label">@L["Tone.Wavelength"]</dt><dd class="mono">@AudioFormat.Length(Notes.WavelengthMetres(_frequencyHz))</dd></div>
+                    <div><dt class="label">@L["Tone.OctaveBand"]</dt><dd class="mono">@AudioFormat.Hz(OctaveBands.Iso[OctaveBands.NearestIndex(_frequencyHz, OctaveBands.Iso)].CenterHz)</dd></div>
                 </dl>
             </div>
 
             <div class="toolbar">
                 <button type="button" id="tone-play" class="btn primary play" disabled="@(!Ready || !Listening.IsConfigured)"
-                        aria-label="@(Playing ? "Stop" : "Play")" @onclick="TogglePlayAsync">
+                        aria-label="@(Playing ? L["Common.Stop"] : L["Common.Play"])" @onclick="TogglePlayAsync">
                     @if (Playing)
                     {
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" /></svg>
@@ -51,8 +51,8 @@
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
                     }
                 </button>
-                <button type="button" id="tone-octave-down" class="btn" @onclick="() => SetFrequencyAsync(_frequencyHz / 2)">− 1 octave</button>
-                <button type="button" id="tone-octave-up" class="btn" @onclick="() => SetFrequencyAsync(_frequencyHz * 2)">+ 1 octave</button>
+                <button type="button" id="tone-octave-down" class="btn" @onclick="() => SetFrequencyAsync(_frequencyHz / 2)">@L["Tone.OctaveDown"]</button>
+                <button type="button" id="tone-octave-up" class="btn" @onclick="() => SetFrequencyAsync(_frequencyHz * 2)">@L["Tone.OctaveUp"]</button>
                 <label class="check" for="tone-hz">Hz
                     <input id="tone-hz" type="number" min="20" max="20000" step="1" value="@Math.Round(_frequencyHz).ToString(CultureInfo.InvariantCulture)" @onchange="OnNumberChange" />
                 </label>
@@ -60,12 +60,12 @@
             </div>
 
             <div class="field">
-                <div class="field-head"><label class="label" for="tone-freq">Frequency</label><span class="mono muted">20 Hz – 20 kHz</span></div>
+                <div class="field-head"><label class="label" for="tone-freq">@L["Common.Frequency"]</label><span class="mono muted">20 Hz – 20 kHz</span></div>
                 <input id="tone-freq" type="range" min="0" max="1000" step="1" value="@Position"
                        aria-valuetext="@AudioFormat.Hz(_frequencyHz)" @oninput="OnSliderInput" />
             </div>
 
-            <div class="bands" role="group" aria-label="Octave band centres">
+            <div class="bands" role="group" aria-label="@L["Tone.BandCentres"]">
                 @foreach (var band in OctaveBands.Iso)
                 {
                     var hz = band.CenterHz;
@@ -74,13 +74,13 @@
             </div>
         </section>
 
-        <section class="card analyzer" aria-label="Spectrum">
+        <section class="card analyzer" aria-label="@L["Common.Spectrum"]">
             <SpectrumPlot Options="PlotOptions.Spectrum" Height="220" />
         </section>
 
         @if (EngineError is not null)
         {
-            <p class="error" role="alert">Audio problem: @EngineError</p>
+            <p class="error" role="alert">@L["Common.AudioProblem", EngineError]</p>
         }
     </div>
 
@@ -92,9 +92,9 @@
         else
         {
             <section class="card help">
-                <span class="label">Try this</span>
-                <p class="muted">Each octave button doubles or halves the frequency. The tone plays at the reference level from your listening setup; keep your volume where you set it.</p>
-                <a href="explore">Guided experiments</a>
+                <span class="label">@L["Tone.TryThis"]</span>
+                <p class="muted">@L["Tone.Help"]</p>
+                <a href="explore">@L["Explore.Experiments"]</a>
             </section>
         }
     </aside>

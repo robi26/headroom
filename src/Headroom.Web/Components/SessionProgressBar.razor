@@ -1,13 +1,13 @@
 @using System.Globalization
 
 @* One cell per question: a mark for answered ones, the number of the current one. *@
-<ol class="progress" aria-label="Session progress">
+<ol class="progress" aria-label="@L["Progress.Label"]">
     @for (var i = 0; i < Verdicts.Count; i++)
     {
         var verdict = Verdicts[i];
         var current = i == Current && verdict is null;
         <li class="@(verdict is { } v ? VerdictDisplay.CssClass(v) : current ? "current" : "")"
-            aria-label="@($"Question {i + 1}: {(verdict is { } n ? VerdictDisplay.Name(n) : current ? "current" : "not yet answered")}")">
+            aria-label="@L["Progress.Question", i + 1, verdict is { } n ? VerdictDisplay.Name(L, n) : current ? L["Progress.Current"] : L["Progress.Open"]]">
             <span class="mono" aria-hidden="true">@(verdict is { } m ? VerdictDisplay.Mark(m) : current ? (i + 1).ToString(CultureInfo.InvariantCulture) : "")</span>
         </li>
     }

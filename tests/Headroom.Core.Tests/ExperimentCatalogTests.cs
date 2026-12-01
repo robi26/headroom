@@ -18,6 +18,25 @@ public class ExperimentCatalogTests
     }
 
     [Fact]
+    public void The_German_experiments_match_the_English_ones_step_for_step()
+    {
+        var en = ExperimentCatalog.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "experiments.json")));
+        var de = ExperimentCatalog.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "experiments.de.json")));
+
+        Assert.Equal(en.Select(e => (e.Id, e.Tool, e.Minutes, e.Source, e.Steps.Count)), de.Select(e => (e.Id, e.Tool, e.Minutes, e.Source, e.Steps.Count)));
+        foreach (var (english, german) in en.Zip(de))
+        {
+            Assert.NotEqual(english.Title, german.Title);
+            Assert.All(english.Steps.Zip(german.Steps), pair =>
+            {
+                Assert.Equal(pair.First.Bands, pair.Second.Bands);
+                Assert.Equal((pair.First.Monitor, pair.First.FrequencyHz), (pair.Second.Monitor, pair.Second.FrequencyHz));
+                Assert.DoesNotContain('ß', pair.Second.Text);
+            });
+        }
+    }
+
+    [Fact]
     public void Parses_presets()
     {
         var experiments = ExperimentCatalog.Parse("""

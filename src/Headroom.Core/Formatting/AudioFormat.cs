@@ -34,29 +34,35 @@ public static class AudioFormat
     public static string Q(double q) => q.ToString("0.00", Invariant);
 
     /// <summary>"1 oct", "0.33 oct", "2.0 oct".</summary>
-    public static string Octaves(double octaves) =>
-        $"{Trim(octaves.ToString(octaves >= 1 ? "0.0" : "0.00", Invariant))} oct";
+    public static string Octaves(double octaves) => $"{OctavesNumber(octaves)} oct";
+
+    /// <summary>The number of <see cref="Octaves"/> without the unit, for texts that place it themselves.</summary>
+    public static string OctavesNumber(double octaves) =>
+        Trim(octaves.ToString(octaves >= 1 ? "0.0" : "0.00", Invariant));
 
     /// <summary>
     /// An octave distance as musicians and engineers say it: "1/12 oct", "1/6 oct", "1/3 oct",
     /// "1/2 oct", "5/6 oct" (rounded to twelfths, reduced), "1.3 oct" from about an octave.
     /// </summary>
-    public static string OctaveFraction(double octaves)
+    public static string OctaveFraction(double octaves) => $"{OctaveFractionNumber(octaves)} oct";
+
+    /// <summary>The number of <see cref="OctaveFraction"/> without the unit: "1/6", "1.3", "0".</summary>
+    public static string OctaveFractionNumber(double octaves)
     {
         var off = Math.Abs(octaves);
         if (off >= 0.96)
         {
-            return $"{off.ToString("0.0", Invariant)} oct";
+            return off.ToString("0.0", Invariant);
         }
 
         var twelfths = (int)Math.Round(off * 12);
         if (twelfths == 0)
         {
-            return "0 oct";
+            return "0";
         }
 
         var divisor = Gcd(twelfths, 12);
-        return $"{twelfths / divisor}/{12 / divisor} oct";
+        return $"{twelfths / divisor}/{12 / divisor}";
     }
 
     private static int Gcd(int a, int b) => b == 0 ? a : Gcd(b, a % b);

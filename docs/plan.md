@@ -54,5 +54,5 @@ It starts with frequencies and EQ; compressors come later. Decisions are recorde
 
 - **Hosting** for the static app: Azure Static Web Apps, cPanel hosting, or self-hosted (needs an ADR before the first public deploy).
 - **Target devices**: is phone use a first-class goal (layout and touch controls from M1), or desktop first?
-- **Languages**: English only, or English + German from the start (affects string handling from M0)?
+- ~~**Languages**~~: decided 2026-12-01, English and German, more possible (ADR-0014).
 - **Audience**: self-learners only, or should teachers be able to give tests to a class later? (affects the sync ADR)

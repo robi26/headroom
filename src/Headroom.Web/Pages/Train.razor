@@ -6,12 +6,12 @@
 @using Headroom.Web.Storage
 @using System.Globalization
 
-<PageTitle>Exercises · Headroom</PageTitle>
+<PageTitle>@L["Train.Title"] · Headroom</PageTitle>
 
 <div class="titles">
-    <span class="label path-a">Train</span>
-    <h1>Train your ears for front of house</h1>
-    <p class="muted intro">Short sessions of scored questions. The spectrum stays hidden while you answer, as it should at a show: you decide by ear, then the result shows what you heard.</p>
+    <span class="label path-a">@L["Nav.Train"]</span>
+    <h1>@L["Train.Heading"]</h1>
+    <p class="muted intro">@L["Train.Intro"]</p>
 </div>
 
 @if (!Listening.IsConfigured)
@@ -23,12 +23,12 @@
 {
     <section class="card resume" aria-labelledby="resume-title">
         <div>
-            <h2 id="resume-title">Session in progress</h2>
-            <p class="muted">@ExerciseCatalog.Name(active.Kind) · level @active.LevelNumber · @active.AnsweredCount of @active.QuestionCount answered · @active.Points points</p>
+            <h2 id="resume-title">@L["Train.InProgress"]</h2>
+            <p class="muted">@L["Train.ResumeLine", L.ExerciseName(active.Kind), active.LevelNumber, active.AnsweredCount, active.QuestionCount, active.Points]</p>
         </div>
         <div class="toolbar">
-            <a id="resume" class="btn primary" href="@($"train/{ExerciseCatalog.Slug(active.Kind)}")">Continue</a>
-            <button type="button" class="btn" @onclick="Training.End">Discard</button>
+            <a id="resume" class="btn primary" href="@($"train/{ExerciseCatalog.Slug(active.Kind)}")">@L["Train.Continue"]</a>
+            <button type="button" class="btn" @onclick="Training.End">@L["Train.Discard"]</button>
         </div>
     </section>
 }
@@ -36,34 +36,34 @@
 @if (!_loaded)
 {
     @* The cards start on the level and track of the last session, so they wait for those to load. *@
-    <p class="muted" role="status">Loading your sessions…</p>
+    <p class="muted" role="status">@L["Train.Loading"]</p>
 }
 else
 {
 <section class="group" aria-labelledby="console-title">
-    <h2 id="console-title">At the console</h2>
-    <p class="muted">What you do at front of house: pull feedback, set high-pass filters, fix a sound with the channel EQ. On pink noise or on your own tracks.</p>
+    <h2 id="console-title">@L["Train.Console"]</h2>
+    <p class="muted">@L["Train.ConsoleText"]</p>
     <div class="exercises">
-        <ExerciseCard Kind="ExerciseKind.RingOut" Levels="@Choices(RingOutCatalog.Levels.Select(l => (l.Number, l.Summary)))"
+        <ExerciseCard Kind="ExerciseKind.RingOut" Levels="@Choices(RingOutCatalog.Levels.Select(l => (l.Number, L.LevelSummary(ExerciseKind.RingOut, l.Number))))"
                       InitialLevel="@LastLevel(ExerciseKind.RingOut)" Tracks="_tracks" InitialTrackId="@LastTrack(ExerciseKind.RingOut)"
                       Best="@(n => Best(ExerciseKind.RingOut, n))" Enabled="Listening.IsConfigured" OnStart="StartRingOutAsync" />
-        <ExerciseCard Kind="ExerciseKind.HighPass" Levels="@Choices(HighPassCatalog.Levels.Select(l => (l.Number, l.Summary)))"
+        <ExerciseCard Kind="ExerciseKind.HighPass" Levels="@Choices(HighPassCatalog.Levels.Select(l => (l.Number, L.LevelSummary(ExerciseKind.HighPass, l.Number))))"
                       InitialLevel="@LastLevel(ExerciseKind.HighPass)" Tracks="_tracks" InitialTrackId="@LastTrack(ExerciseKind.HighPass)"
                       Best="@(n => Best(ExerciseKind.HighPass, n))" Enabled="Listening.IsConfigured" OnStart="StartHighPassAsync" />
-        <ExerciseCard Kind="ExerciseKind.EqCorrection" Levels="@Choices(CorrectionCatalog.Levels.Select(l => (l.Number, l.Summary)))"
+        <ExerciseCard Kind="ExerciseKind.EqCorrection" Levels="@Choices(CorrectionCatalog.Levels.Select(l => (l.Number, L.LevelSummary(ExerciseKind.EqCorrection, l.Number))))"
                       InitialLevel="@LastLevel(ExerciseKind.EqCorrection)" Tracks="_tracks" InitialTrackId="@LastTrack(ExerciseKind.EqCorrection)"
                       Best="@(n => Best(ExerciseKind.EqCorrection, n))" Enabled="Listening.IsConfigured" OnStart="StartCorrectionAsync" />
     </div>
 </section>
 
 <section class="group" aria-labelledby="basics-title">
-    <h2 id="basics-title">Ear basics</h2>
-    <p class="muted">The frequency map behind every EQ move: name a tone's band, hear which band was boosted or cut.</p>
+    <h2 id="basics-title">@L["Train.Basics"]</h2>
+    <p class="muted">@L["Train.BasicsText"]</p>
     <div class="exercises">
         @foreach (var kind in ExerciseCatalog.Kinds)
         {
             var k = kind;
-            <ExerciseCard Kind="k" Levels="@Choices(ExerciseCatalog.Levels(k).Select(l => (l.Number, l.Summary)))"
+            <ExerciseCard Kind="k" Levels="@Choices(ExerciseCatalog.Levels(k).Select(l => (l.Number, L.LevelSummary(l))))"
                           InitialLevel="@LastLevel(k)" Best="@(n => Best(k, n))" Enabled="Listening.IsConfigured"
                           OnStart="@(choice => StartAsync(ExerciseCatalog.Level(k, choice.Level)))" />
         }
@@ -74,15 +74,15 @@ else
 @if (_recent is { Count: > 0 })
 {
     <section class="recent" aria-labelledby="recent-title">
-        <h2 id="recent-title">Recent sessions</h2>
+        <h2 id="recent-title">@L["Train.Recent"]</h2>
         <table class="mono">
-            <thead><tr><th scope="col">When</th><th scope="col">Exercise</th><th scope="col">Level</th><th scope="col" class="num">Answered</th><th scope="col" class="num">Score</th></tr></thead>
+            <thead><tr><th scope="col">@L["Train.When"]</th><th scope="col">@L["Exercise.Fallback"]</th><th scope="col">@L["Train.Level"]</th><th scope="col" class="num">@L["Train.Answered"]</th><th scope="col" class="num">@L["Exercise.Score"]</th></tr></thead>
             <tbody>
                 @foreach (var s in _recent)
                 {
                     <tr>
-                        <td>@s.CreatedAt.ToLocalTime().ToString("d MMM, HH:mm", CultureInfo.InvariantCulture)</td>
-                        <td>@ExerciseCatalog.Name(s.Kind)</td>
+                        <td>@s.CreatedAt.ToLocalTime().ToString(L["Train.DateFormat"], CultureInfo.CurrentCulture)</td>
+                        <td>@L.ExerciseName(s.Kind)</td>
                         <td>@s.Level</td>
                         <td class="num">@s.Answered / @s.QuestionCount</td>
                         <td class="num">@(s.MaxPoints == 0 ? "–" : Percent(s.Accuracy))</td>
@@ -90,7 +90,7 @@ else
                 }
             </tbody>
         </table>
-        <p class="muted small">Statistics per band follow in a later milestone. Everything stays in this browser.</p>
+        <p class="muted small">@L["Train.RecentNote"]</p>
     </section>
 }
 

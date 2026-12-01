@@ -2,6 +2,7 @@ import type { AudioEngine } from '../engine';
 import { bandLevels, layoutBands, type BandLayout } from '../rta';
 import { clamp, clampBand, describeBand, freqToUnit, GAIN_MAX_DB, ISO_CENTRES, Q_MAX, Q_MIN, unitToFreq } from '../scales';
 import type { MarkerTone, PlotMarker, PlotOptions, ProcessorSpec } from '../types';
+import { t } from '../i18n';
 import { ensureWidgetStyles } from './styles';
 import { bandColour, readTheme, watchTheme, withAlpha, type Theme } from './theme';
 import { throttle } from './throttle';
@@ -84,7 +85,7 @@ export class AnalyzerPlot {
     host.classList.add('hr-plot');
     this.area = append(host, 'div', 'hr-plot__area');
     this.area.setAttribute('role', 'group');
-    this.area.setAttribute('aria-label', options.editable ? 'Spectrum and EQ curve. Use the band buttons to adjust the EQ.' : 'Spectrum');
+    this.area.setAttribute('aria-label', options.editable ? t('plotEditable') : t('plot'));
     this.canvas = append(this.area, 'canvas', 'hr-plot__canvas');
     this.canvas.setAttribute('aria-hidden', 'true');
     this.g = this.canvas.getContext('2d')!;
@@ -243,7 +244,7 @@ export class AnalyzerPlot {
       node.setAttribute('role', 'slider');
       node.setAttribute('aria-valuemin', String(-GAIN_MAX_DB));
       node.setAttribute('aria-valuemax', String(GAIN_MAX_DB));
-      node.setAttribute('aria-roledescription', 'EQ band');
+      node.setAttribute('aria-roledescription', t('eqBand'));
       append(node, 'span', '').textContent = String(index + 1);
       node.style.setProperty('--band', `var(--band-${(index % 5) + 1})`);
       node.addEventListener('pointerdown', (e) => this.onPointerDown(e, index));
@@ -266,7 +267,7 @@ export class AnalyzerPlot {
       node.setAttribute('aria-selected', String(i === this.selected));
       node.setAttribute('aria-valuenow', band.gainDb.toFixed(1));
       node.setAttribute('aria-valuetext', describeBand(i, band));
-      node.setAttribute('aria-label', `Band ${i + 1}`);
+      node.setAttribute('aria-label', t('band', i + 1));
     });
   }
 

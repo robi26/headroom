@@ -40,6 +40,10 @@ sudo sysctl --system
 
 Or run without inotify (more CPU): `DOTNET_USE_POLLING_FILE_WATCHER=1 dotnet watch --project src/Headroom.Web`.
 
+### Languages
+
+Headroom is in English and German (ADR-0014). Texts live in `src/Headroom.Web/Resources/Strings.resx` (English) and `Strings.de.resx` (German), the guided experiments in `wwwroot/data/experiments.json` and `experiments.de.json`. Every new text needs a key in both resource files; `LocalizationTests` fails otherwise. German uses "du", Swiss spelling (ss, no ß) and the console jargon engineers use at the desk.
+
 | Path | What |
 |---|---|
 | `src/Headroom.Core` | Domain logic: frequencies, processor specs, exercises, scoring, loudness matching |

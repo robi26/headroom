@@ -12,12 +12,12 @@ public static class VerdictDisplay
         _ => "✗",
     };
 
-    public static string Name(Verdict verdict) => verdict switch
+    /// <summary>"correct", "close" or "wrong" in the current language.</summary>
+    public static string Name(Microsoft.Extensions.Localization.IStringLocalizer l, Verdict verdict)
     {
-        Verdict.Correct => "correct",
-        Verdict.Close => "close",
-        _ => "wrong",
-    };
+        ArgumentNullException.ThrowIfNull(l);
+        return l[$"Verdict.{verdict}"].Value;
+    }
 
     /// <summary>"good", "near" or "bad", matching the feedback tokens.</summary>
     public static string CssClass(Verdict verdict) => verdict switch

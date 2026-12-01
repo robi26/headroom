@@ -4,10 +4,10 @@
 @* One exercise on the Train page: its levels, optionally a source (pink noise or an own track), and Start. *@
 <section class="card exercise" aria-labelledby="@($"{_slug}-title")">
     <div class="exercise-head">
-        <h3 id="@($"{_slug}-title")">@ExerciseCatalog.Name(Kind)</h3>
-        <p class="muted">@ExerciseCatalog.Description(Kind)</p>
+        <h3 id="@($"{_slug}-title")">@L.ExerciseName(Kind)</h3>
+        <p class="muted">@L.ExerciseDescription(Kind)</p>
     </div>
-    <div class="levels" role="group" aria-label="@($"{ExerciseCatalog.Name(Kind)} level")">
+    <div class="levels" role="group" aria-label="@L["Card.LevelGroup", L.ExerciseName(Kind)]">
         @foreach (var level in Levels)
         {
             var l = level;
@@ -16,7 +16,7 @@
                 <span class="level-text">@l.Summary</span>
                 @if (Best?.Invoke(l.Number) is { } best)
                 {
-                    <span class="mono best" title="Best complete session">@Percent(best)</span>
+                    <span class="mono best" title="@L["Card.Best"]">@Percent(best)</span>
                 }
             </button>
         }
@@ -24,9 +24,9 @@
     @if (Tracks is not null)
     {
         <label class="source" for="@($"{_slug}-source")">
-            <span class="label">Plays</span>
+            <span class="label">@L["Card.Plays"]</span>
             <select id="@($"{_slug}-source")" @bind="_trackId">
-                <option value="">Pink noise</option>
+                <option value="">@L["Source.Pink"]</option>
                 @foreach (var track in Tracks)
                 {
                     <option value="@track.Id">@track.Name</option>
@@ -35,11 +35,11 @@
         </label>
         @if (Tracks.Count == 0)
         {
-            <p class="muted small">To practise on your own music, for example a multitrack mix of a live show, add tracks in the <a href="explore/eq">EQ playground</a> (Source: Your track).</p>
+            <p class="muted small">@L["Card.OwnTracks"] <a href="explore/eq">@L["Eq.Title"]</a> @L["Card.OwnTracksSource"]</p>
         }
     }
     <button type="button" id="@($"start-{_slug}")" class="btn primary" disabled="@(!Enabled)"
-            title="@(Enabled ? null : "Set your listening level first")" @onclick="StartAsync">Start level @_level</button>
+            title="@(Enabled ? null : L["Notice.Title"].Value)" @onclick="StartAsync">@L["Card.Start", _level]</button>
 </section>
 
 @code {

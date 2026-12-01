@@ -3,11 +3,14 @@
   <PropertyGroup>
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
     <ServiceWorkerAssetsManifest>service-worker-assets.js</ServiceWorkerAssetsManifest>
+    <!-- German dates and the culture switch at startup need full ICU data (ADR-0014). -->
+    <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.15" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.15" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup>
@@ -37,22 +40,15 @@
     <AudioEngineInput Include="$(AudioEngineDir)package.json;$(AudioEngineDir)package-lock.json;$(AudioEngineDir)vite.config.ts;$(AudioEngineDir)tsconfig.json" />
   </ItemGroup>
 
-  <Target Name="InstallAudioEngineDependencies"
-          BeforeTargets="BuildAudioEngine"
-          Condition="'$(SkipAudioEngineBuild)' != 'true' And !Exists('$(AudioEngineDir)node_modules')">
+  <Target Name="InstallAudioEngineDependencies" BeforeTargets="BuildAudioEngine" Condition="'$(SkipAudioEngineBuild)' != 'true' And !Exists('$(AudioEngineDir)node_modules')">
     <Exec Command="npm --version" ContinueOnError="true" StandardOutputImportance="low" StandardErrorImportance="low">
       <Output TaskParameter="ExitCode" PropertyName="_NpmExitCode" />
     </Exec>
-    <Error Condition="'$(_NpmExitCode)' != '0'"
-           Text="Node.js and npm are needed to build the audio engine (ADR-0002). Install Node.js 24 LTS, or build with -p:SkipAudioEngineBuild=true for C#-only work." />
+    <Error Condition="'$(_NpmExitCode)' != '0'" Text="Node.js and npm are needed to build the audio engine (ADR-0002). Install Node.js 24 LTS, or build with -p:SkipAudioEngineBuild=true for C#-only work." />
     <Exec Command="npm ci" WorkingDirectory="$(AudioEngineDir)" />
   </Target>
 
-  <Target Name="BuildAudioEngine"
-          BeforeTargets="BeforeBuild"
-          Condition="'$(SkipAudioEngineBuild)' != 'true'"
-          Inputs="@(AudioEngineInput)"
-          Outputs="$(AudioEngineOutput)">
+  <Target Name="BuildAudioEngine" BeforeTargets="BeforeBuild" Condition="'$(SkipAudioEngineBuild)' != 'true'" Inputs="@(AudioEngineInput)" Outputs="$(AudioEngineOutput)">
     <Exec Command="npm run build" WorkingDirectory="$(AudioEngineDir)" />
   </Target>
 

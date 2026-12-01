@@ -1,11 +1,12 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject Headroom.Web.Listening.ListeningSetupService Listening
+@inject LanguageService Language
 
-<a class="skip-link" href="#main">Skip to content</a>
+<a class="skip-link" href="#main">@L["Layout.SkipToContent"]</a>
 
 <header class="topbar">
-    <a class="brand" href="" aria-label="Headroom home">
+    <a class="brand" href="" aria-label="@L["Layout.HomeLink"]">
         <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
             <line x1="2" y1="4" x2="24" y2="4" stroke="var(--b)" stroke-width="1.5" stroke-dasharray="2 2" />
             <rect x="3" y="14" width="4" height="10" rx="1" fill="var(--a)" />
@@ -14,16 +15,25 @@
         </svg>
         <span class="brand-name">Headroom</span>
     </a>
-    <nav aria-label="Main" class="nav">
-        <NavLink href="" Match="NavLinkMatch.All">Home</NavLink>
-        <NavLink href="explore">Explore</NavLink>
-        <NavLink href="train">Train</NavLink>
-        <NavLink href="progress">Progress</NavLink>
+    <nav aria-label="@L["Layout.MainNav"]" class="nav">
+        <NavLink href="" Match="NavLinkMatch.All">@L["Nav.Home"]</NavLink>
+        <NavLink href="explore">@L["Nav.Explore"]</NavLink>
+        <NavLink href="train">@L["Nav.Train"]</NavLink>
+        <NavLink href="progress">@L["Nav.Progress"]</NavLink>
     </nav>
     <a class="chip listening @(Listening.IsConfigured ? "" : "unset")" href="setup">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 14v-2a9 9 0 0 1 18 0v2"></path><rect x="3" y="14" width="4" height="7" rx="1.5"></rect><rect x="17" y="14" width="4" height="7" rx="1.5"></rect></svg>
-        @(Listening.Current is { } setup ? $"{Headroom.Core.Listening.ListeningSetup.DeviceName(setup.Device)} · level set" : "Set listening level")
+        @(Listening.Current is { } setup ? L["Layout.LevelSet", L[$"Device.{setup.Device}"]] : L["Layout.SetLevel"])
     </a>
+    <label class="language">
+        <span class="sr-only">@L["Layout.Language"]</span>
+        <select value="@Languages.Current.Code" @onchange="ChangeLanguageAsync">
+            @foreach (var language in Languages.Supported)
+            {
+                <option value="@language.Code" lang="@language.Code">@language.NativeName</option>
+            }
+        </select>
+    </label>
 </header>
 
 <main id="main" class="page" tabindex="-1">
@@ -40,4 +50,7 @@
     private void OnListeningChanged() => InvokeAsync(StateHasChanged);
 
     public void Dispose() => Listening.Changed -= OnListeningChanged;
+
+    /// <summary>Stores the choice and reloads: Blazor loads a language's resources at startup (ADR-0014).</summary>
+    private Task ChangeLanguageAsync(ChangeEventArgs e) => Language.ChangeAsync(e.Value?.ToString() ?? "");
 }

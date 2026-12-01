@@ -68,3 +68,10 @@
 .listening { margin-left: auto; text-decoration: none; }
 .listening:hover { color: var(--text); border-color: var(--muted); }
 .listening.unset { border-color: var(--b); color: var(--b); }
+
+.language select {
+  min-height: 32px;
+  padding: 0 28px 0 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+}

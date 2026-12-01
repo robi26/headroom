@@ -11,14 +11,19 @@
 @using Headroom.Core.Frequencies
 @using Headroom.Web.Storage
 
-<PageTitle>Ring out · Headroom</PageTitle>
+<PageTitle>@L.ExerciseName(ExerciseKind.RingOut) · Headroom</PageTitle>
 
 <div class="exercise-page">
-@if (_session is null)
+@if (!_loaded)
+{
+    @* Until the saved listening setup is read, nothing is known yet: don't flash the setup notice. *@
+    <p class="muted" role="status">@L["Common.Loading"]</p>
+}
+else if (_session is null)
 {
     <div class="titles">
-        <span class="label path-a">Train · Ring out</span>
-        <h1>First, your listening setup</h1>
+        <span class="label path-a">@L["Train.Label", L.ExerciseName(ExerciseKind.RingOut)]</span>
+        <h1>@L["Exercise.SetupFirst"]</h1>
     </div>
     <ListeningNotice />
 }
@@ -30,15 +35,15 @@ else
 
     <div class="page-head">
         <div class="titles">
-            <span class="label path-a">Train · Ring out</span>
-            <h1>@(_session.IsFinished ? "Session complete" : $"Ring {_session.CurrentIndex + 1} of {_session.QuestionCount}")</h1>
-            <span class="mono muted small">Level @level.Number · @level.Summary · @SourceName</span>
+            <span class="label path-a">@L["Train.Label", L.ExerciseName(ExerciseKind.RingOut)]</span>
+            <h1>@(_session.IsFinished ? L["Exercise.Complete"] : L["Ring.RingOf", _session.CurrentIndex + 1, _session.QuestionCount])</h1>
+            <span class="mono muted small">@L["Exercise.LevelSourceLine", level.Number, L.LevelSummary(ExerciseKind.RingOut, level.Number), SourceName]</span>
         </div>
         <div class="toolbar">
-            <span class="mono score" aria-live="polite">Score <strong>@_session.Points</strong></span>
+            <span class="mono score" aria-live="polite">@L["Exercise.Score"] <strong>@_session.Points</strong></span>
             @if (!_session.IsFinished)
             {
-                <button type="button" id="end-session" class="btn" @onclick="EndSession">End session</button>
+                <button type="button" id="end-session" class="btn" @onclick="EndSession">@L["Exercise.End"]</button>
             }
         </div>
     </div>
@@ -52,11 +57,11 @@ else
 
     @if (Training.StorageError is not null)
     {
-        <p class="error" role="alert">@Training.StorageError</p>
+        <p class="error" role="alert">@L["Training.StorageError", Training.StorageError]</p>
     }
     @if (_trackMissing)
     {
-        <p class="error" role="alert">The track of this session is no longer in your library, so pink noise plays instead.</p>
+        <p class="error" role="alert">@L["Exercise.TrackMissing"]</p>
     }
 
     @if (_session.IsFinished)
@@ -65,11 +70,11 @@ else
             <div class="summary-score">
                 <span class="mono big">@_session.Points<span class="muted"> / @_session.MaxPoints</span></span>
                 <h2 id="summary-title">@SummaryTitle()</h2>
-                <p class="muted">@PulledCount() of @_session.QuestionCount rings pulled@(AverageSeconds() is { } avg ? $", on average in {Seconds(avg)}" : "").</p>
+                <p class="muted">@(AverageSeconds() is { } avg ? L["Ring.PulledAvg", PulledCount(), _session.QuestionCount, Seconds(avg)] : L["Ring.Pulled", PulledCount(), _session.QuestionCount])</p>
             </div>
             <table class="mono answers">
-                <caption class="label">Your rings</caption>
-                <thead><tr><th scope="col">#</th><th scope="col">Ring</th><th scope="col">Your notch</th><th scope="col" class="num">Time</th><th scope="col" class="num">Points</th></tr></thead>
+                <caption class="label">@L["Ring.YourRings"]</caption>
+                <thead><tr><th scope="col">#</th><th scope="col">@L["Ring.Ring"]</th><th scope="col">@L["Ring.YourNotch"]</th><th scope="col" class="num">@L["Ring.Time"]</th><th scope="col" class="num">@L["Exercise.Points"]</th></tr></thead>
                 <tbody>
                     @for (var i = 0; i < _session.QuestionCount; i++)
                     {
@@ -78,19 +83,19 @@ else
                             <td>@(i + 1)</td>
                             <td>@AudioFormat.Hz(_session.Questions[i].FrequencyHz)</td>
                             <td>@AudioFormat.Hz(_session.NotchAt(i)!.FrequencyHz)</td>
-                            <td class="num">@(s.Seconds is { } sec ? Seconds(sec) : "missed")</td>
-                            <td class="num"><span class="sr-only">@VerdictDisplay.Name(s.Verdict), </span>@s.Points / @s.MaxPoints</td>
+                            <td class="num">@(s.Seconds is { } sec ? Seconds(sec) : L["Ring.MissedShort"])</td>
+                            <td class="num"><span class="sr-only">@VerdictDisplay.Name(L, s.Verdict), </span>@s.Points / @s.MaxPoints</td>
                         </tr>
                     }
                 </tbody>
             </table>
             <div class="toolbar">
-                <button type="button" id="again" class="btn primary" @onclick="() => RestartAsync(level)">Again at level @level.Number</button>
+                <button type="button" id="again" class="btn primary" @onclick="() => RestartAsync(level)">@L["Exercise.Again", level.Number]</button>
                 @if (RingOutCatalog.NextLevel(level) is { } next)
                 {
-                    <button type="button" id="next-level" class="btn" @onclick="() => RestartAsync(next)">Try level @next.Number</button>
+                    <button type="button" id="next-level" class="btn" @onclick="() => RestartAsync(next)">@L["Exercise.TryLevel", next.Number]</button>
                 }
-                <a class="btn" href="train" @onclick="EndSession" @onclick:preventDefault>Back to Train</a>
+                <a class="btn" href="train" @onclick="EndSession" @onclick:preventDefault>@L["Exercise.BackToTrain"]</a>
             </div>
         </section>
     }
@@ -107,32 +112,32 @@ else
                 <div class="verdict-main">
                     <span class="verdict-mark @VerdictDisplay.CssClass(score.Verdict)" aria-hidden="true">@VerdictDisplay.Mark(score.Verdict)</span>
                     <div class="verdict-text">
-                        <h2 id="verdict-title" tabindex="-1" @ref="_verdictHeading">@(score.Seconds is { } s ? $"Pulled in {Seconds(s)}" : "Missed")</h2>
-                        <p class="muted">It rang at <span class="mono strong">@AudioFormat.Hz(question.FrequencyHz)</span>. Your notch @(score.Pulled ? "sat" : "ended") at <span class="mono strong">@AudioFormat.Hz(notch.FrequencyHz)</span>@OffText(score.OctavesOff).</p>
+                        <h2 id="verdict-title" tabindex="-1" @ref="_verdictHeading">@(score.Seconds is { } s ? L["Ring.PulledIn", Seconds(s)] : L["Ring.Missed"])</h2>
+                        <p class="muted">@L.WithValues(score.Pulled ? "Ring.ResultPulled" : "Ring.ResultMissed", AudioFormat.Hz(question.FrequencyHz), AudioFormat.Hz(notch.FrequencyHz), OffText(score.OctavesOff))</p>
                     </div>
                 </div>
                 <table class="mono points">
-                    <caption class="label">Points</caption>
+                    <caption class="label">@L["Exercise.Points"]</caption>
                     <tbody>
-                        <tr><td>Time</td><td class="num">@(score.Seconds is { } t ? Seconds(t) : "–")</td></tr>
-                        <tr class="total"><td>This ring</td><td class="num">+@score.Points / @score.MaxPoints</td></tr>
+                        <tr><td>@L["Ring.Time"]</td><td class="num">@(score.Seconds is { } t ? Seconds(t) : "–")</td></tr>
+                        <tr class="total"><td>@L["Ring.ThisRing"]</td><td class="num">+@score.Points / @score.MaxPoints</td></tr>
                     </tbody>
                 </table>
-                <p class="muted small points-note">Full points within @Seconds(RingOutScore.FullPointsSeconds), one less every @Seconds(RingOutScore.SecondsPerPoint) after that. A ring counts as pulled once your notch cuts it by @RingOutLevel.PullDb.ToString(CultureInfo.InvariantCulture) dB.</p>
+                <p class="muted small points-note">@L["Ring.PointsNote", Seconds(RingOutScore.FullPointsSeconds), Seconds(RingOutScore.SecondsPerPoint), RingOutLevel.PullDb.ToString(CultureInfo.InvariantCulture)]</p>
             </section>
         }
 
-        <section class="card listen" aria-label="Listen">
+        <section class="card listen" aria-label="@L["Exercise.Listen"]">
             @if (answered)
             {
-                <div class="ab-row" role="group" aria-label="Hear the ring again">
+                <div class="ab-row" role="group" aria-label="@L["Ring.HearAgain"]">
                     <button type="button" id="replay-ring" class="ab b" aria-pressed="@Pressed(_replay == Replay.Ring)" @onclick="() => ReplayAsync(Replay.Ring)">
                         <span class="ab-key" aria-hidden="true">1</span>
-                        <span class="ab-text"><span class="ab-name">Ring</span><span class="muted small">Without your notch</span></span>
+                        <span class="ab-text"><span class="ab-name">@L["Ring.Ring"]</span><span class="muted small">@L["Ring.WithoutNotch"]</span></span>
                     </button>
                     <button type="button" id="replay-notched" class="ab b" aria-pressed="@Pressed(_replay == Replay.Notched)" @onclick="() => ReplayAsync(Replay.Notched)">
                         <span class="ab-key" aria-hidden="true">2</span>
-                        <span class="ab-text"><span class="ab-name">With your notch</span><span class="muted small">Where you left it</span></span>
+                        <span class="ab-text"><span class="ab-name">@L["Ring.WithNotch"]</span><span class="muted small">@L["Ring.WhereLeft"]</span></span>
                     </button>
                 </div>
             }
@@ -143,31 +148,31 @@ else
             </div>
         </section>
 
-        <section class="card reveal" aria-label="@(answered ? "The ring and your notch" : "Your notch")">
+        <section class="card reveal" aria-label="@(answered ? L["Ring.BothRegion"] : L["Ring.YourNotch"])">
             <div class="reveal-head">
                 <div class="legend">
                     @if (answered)
                     {
-                        <span><i class="swatch-b"></i>Spectrum</span>
+                        <span><i class="swatch-b"></i>@L["Common.Spectrum"]</span>
                     }
-                    <span><i class="swatch-curve"></i>Your notch (@AudioFormat.Db(RingOutLevel.NotchGainDb), Q @AudioFormat.Q(RingOutLevel.NotchQ))</span>
+                    <span><i class="swatch-curve"></i>@L["Ring.NotchLegend", AudioFormat.Db(RingOutLevel.NotchGainDb), AudioFormat.Q(RingOutLevel.NotchQ)]</span>
                 </div>
                 @if (!answered)
                 {
-                    <button type="button" id="give-up" class="btn" disabled="@(!_ringStarted)" @onclick="GiveUpAsync">Give up</button>
+                    <button type="button" id="give-up" class="btn" disabled="@(!_ringStarted)" @onclick="GiveUpAsync">@L["Ring.GiveUp"]</button>
                 }
             </div>
             <SpectrumPlot @key="@($"{question.Index}-{answered}")" @ref="_plot" Options="_plotOptions" InitialBands="@([_notch])" Listener="this" Height="320" />
             @if (!answered)
             {
                 <div class="field">
-                    <div class="field-head"><label class="label" for="notch-freq">Notch frequency</label><span class="mono">@AudioFormat.Hz(_notch.FrequencyHz)</span></div>
+                    <div class="field-head"><label class="label" for="notch-freq">@L["Ring.NotchFrequency"]</label><span class="mono">@AudioFormat.Hz(_notch.FrequencyHz)</span></div>
                     <input id="notch-freq" type="range" min="0" max="1000" step="1" value="@FrequencyPosition"
                            aria-valuetext="@AudioFormat.Hz(_notch.FrequencyHz)" @oninput="OnFrequencyInput" />
                 </div>
                 <p class="hidden-note">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3l18 18"></path><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5.5 0 9 5.5 9.5 7a13 13 0 0 1-2.6 3.6"></path><path d="M6.6 6.6C4.4 8 3 10.4 2.5 12c.5 1.5 4 7 9.5 7a9.6 9.6 0 0 0 5.4-1.6"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
-                    No analyser, as with a wedge that starts to ring mid-song: find it by ear. Drag the notch, use the slider, or focus the point and use ← → (Shift for bigger steps).
+                    @L["Ring.HiddenNote"]
                 </p>
             }
         </section>
@@ -175,30 +180,30 @@ else
         @if (answered)
         {
             <div class="after">
-                <section class="card practise" aria-label="What to listen for">
-                    <span class="label accent">Listen for it</span>
-                    <p>Play the ring again and compare it with a tone you know, for example the @AudioFormat.Hz(NearestBand(question.FrequencyHz)) band in the tone generator. Engineers learn the typical ringing frequencies of their wedges and rooms by ear.</p>
+                <section class="card practise" aria-label="@L["Practise.Region"]">
+                    <span class="label accent">@L["Practise.Label"]</span>
+                    <p>@L["Ring.PractiseText", AudioFormat.Hz(NearestBand(question.FrequencyHz))]</p>
                 </section>
                 <div class="next">
                     <button type="button" id="next" class="btn primary wide tall" disabled="@(_checking || _advancing)" @onclick="NextAsync">
-                        @(_session.CurrentIndex + 1 < _session.QuestionCount ? "Next ring" : "See your results")
+                        @(_session.CurrentIndex + 1 < _session.QuestionCount ? L["Ring.Next"] : L["Exercise.SeeResults"])
                     </button>
-                    <span class="muted small">or press <kbd>Enter</kbd></span>
+                    <span class="muted small">@((MarkupString)L["Exercise.OrPressEnter"].Value)</span>
                 </div>
             </div>
         }
         else
         {
             <p class="shortcuts muted">
-                <span><kbd>Space</kbd> play</span>
-                <span>Arrow keys on the notch point: <kbd>←</kbd> <kbd>→</kbd> sweep, <kbd>Shift</kbd> for bigger steps</span>
+                <span><kbd>Space</kbd> @L["Shortcut.Play"]</span>
+                <span>@((MarkupString)L["Ring.Keys"].Value)</span>
             </p>
         }
     }
 
     @if (EngineError is not null)
     {
-        <p class="error" role="alert">Audio problem: @EngineError</p>
+        <p class="error" role="alert">@L["Common.AudioProblem", EngineError]</p>
     }
 }
 </div>
@@ -223,6 +228,9 @@ else
     private SourceSpec _source = SourceSpec.PinkNoise;
     private bool _trackMissing;
     private bool _checking;
+
+    /// <summary>OnInitializedAsync has read the listening setup and picked the session.</summary>
+    private bool _loaded;
     private bool _advancing;
     private ElementReference _verdictHeading;
     private bool _focusVerdict;
@@ -236,7 +244,7 @@ else
 
     private CancellationTokenSource? _timeout;
 
-    private string SourceName => Training.Track is { } track && !_trackMissing ? track.Name : "Pink noise";
+    private string SourceName => Training.Track is { } track && !_trackMissing ? track.Name : L["Source.Pink"];
 
     private int FrequencyPosition => (int)Math.Round(FrequencyScale.ToUnit(_notch.FrequencyHz) * 1000);
 
@@ -245,6 +253,7 @@ else
         await Listening.LoadAsync();
         if (Listening.Current is not { } setup)
         {
+            _loaded = true;
             await base.OnInitializedAsync();
             return;
         }
@@ -258,7 +267,9 @@ else
         _session = active ?? await Training.StartRingOutAsync(RingOutCatalog.Level(Level ?? 1), track: null);
         // Before the next await: the page renders while it waits, and the plot must attach with these bands.
         LoadQuestion();
+        _loaded = true;
         _source = await SourceAsync();
+        _loaded = true;
         await base.OnInitializedAsync();
     }
 
@@ -323,7 +334,7 @@ else
         {
             _notch = session.NotchAt(session.CurrentIndex)!;
             _plotOptions = new PlotOptions(Editable: false, ShowCurve: true, ShowA: false, ShowB: true, ShowBands: false, FromSettings: true,
-                Markers: [new PlotMarker(question.FrequencyHz, $"Ring · {AudioFormat.Hz(question.FrequencyHz)}", MarkerTone.Bad, Dashed: true)]);
+                Markers: [new PlotMarker(question.FrequencyHz, L["Marker.Ring", AudioFormat.Hz(question.FrequencyHz)], MarkerTone.Bad, Dashed: true)]);
         }
         else
         {
@@ -600,19 +611,18 @@ else
     // ------------------------------------------------------------ text
 
     private string StatusText(bool answered) =>
-        answered ? $"{SourceName}. Play the ring again to compare."
-        : !Playing ? $"{SourceName}. Press play: within a few seconds a ring starts to build up."
-        : $"{SourceName} is playing. Listen for the ring and pull it.";
+        answered ? L["Ring.StatusAnswered", SourceName]
+        : !Playing ? L["Ring.StatusIdle", SourceName]
+        : L["Ring.StatusPlaying", SourceName];
 
-    private static string OffText(double octaves)
+    private string OffText(double octaves)
     {
-        var off = Math.Abs(octaves);
-        if (off < 1.0 / 48)
+        if (Math.Abs(octaves) < 1.0 / 48)
         {
-            return ", right on it";
+            return L["Ring.RightOn"];
         }
 
-        return $", {AudioFormat.OctaveFraction(octaves)} {(octaves > 0 ? "above" : "below")} it";
+        return L[octaves > 0 ? "Ring.Above" : "Ring.Below", L.OctaveDistance(octaves)];
     }
 
     private static double NearestBand(double hz) => OctaveBands.Iso[OctaveBands.NearestIndex(hz, OctaveBands.Iso)].CenterHz;
@@ -633,9 +643,9 @@ else
         var percent = Math.Round(share * 100).ToString(CultureInfo.InvariantCulture);
         return share switch
         {
-            >= 0.8 => $"{percent} %: quick hands, ready for the next level",
-            >= 0.5 => $"{percent} %: getting there",
-            _ => $"{percent} %: keep practising; the tone generator helps you learn where frequencies sit",
+            >= 0.8 => L["Ring.SummaryHigh", percent],
+            >= 0.5 => L["Summary.GettingThere", percent],
+            _ => L["Ring.SummaryLow", percent],
         };
     }
 

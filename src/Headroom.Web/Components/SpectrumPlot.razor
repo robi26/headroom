@@ -5,7 +5,7 @@
 <div class="plot-host" @ref="_host" style="--hr-plot-height: @(Height)px"></div>
 @if (_error is not null)
 {
-    <p class="plot-error" role="alert">The analyzer could not start: @_error</p>
+    <p class="plot-error" role="alert">@L["Plot.Error", _error]</p>
 }
 
 @code {

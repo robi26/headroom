@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config';
 //   limiter-worklet.js  AudioWorklet processor, loaded by the engine with addModule()
 //   storage.js          IndexedDB settings, sessions and results (ADR-0004)
 //   shortcuts.js        page-wide keyboard shortcuts for exercises
+//   page.js             browser languages and the document language (ADR-0014)
 export default defineConfig({
   build: {
     lib: {
@@ -13,6 +14,7 @@ export default defineConfig({
         'limiter-worklet': 'src/limiter-worklet.ts',
         storage: 'src/storage.ts',
         shortcuts: 'src/shortcuts.ts',
+        page: 'src/page.ts',
       },
       formats: ['es'],
       fileName: (_format, name) => `${name}.js`,

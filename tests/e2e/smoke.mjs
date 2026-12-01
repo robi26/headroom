@@ -395,6 +395,31 @@ try {
   await waitFor('recent sessions', () => text('.recent'));
   await screenshot('train');
 
+  // 10. German (ADR-0014): switch in the header; the page reloads in German and keeps it after a reload
+  const switchLanguage = (code) => exec("const s = document.querySelector('.language select'); s.value = arguments[0]; s.dispatchEvent(new Event('change', { bubbles: true }));", [code]);
+  await go('/train');
+  await waitFor('language switch', () => exec("return !!document.querySelector('.language select')"));
+  await switchLanguage('de');
+  const deHeading = await waitFor('German Train page', async () => { const t = await text('h1'); return t && t.includes('Trainiere') ? t : null; });
+  check('german: the Train page reloads in German', deHeading.includes('Front of House'), deHeading);
+  check('german: <html lang> is de', (await exec('return document.documentElement.lang')) === 'de');
+  await go('/explore');
+  const deExperiment = await waitFor('German experiments', async () => {
+    const names = await exec("return [...document.querySelectorAll('.experiment .name')].map((e) => e.textContent)");
+    return names.includes('Was Q bewirkt') ? names : null;
+  });
+  check('german: the guided experiments come from the German file', deExperiment.includes('Was Q bewirkt'), deExperiment);
+  await go('/train/ring-out');
+  const deRing = await waitFor('German ring out', async () => { const t = await text('h1'); return t && t.startsWith('Ring') ? t : null; });
+  check('german: still German after a full page load', deRing.startsWith('Ring 1 von'), deRing);
+  const deInk = await waitFor('German plot', async () => { const ink = await canvasInk(); return ink > 0 ? ink : null; }, 8000).catch(() => canvasInk());
+  check('german: the plot with the notch is drawn', deInk > 0, deInk);
+  await screenshot('ring-out-de');
+  check('german: no Blazor error', !(await blazorError()));
+  await switchLanguage('en');
+  const enHeading = await waitFor('English again', async () => { const t = await text('h1'); return t && t.startsWith('Ring 1 of') ? t : null; });
+  check('german: switching back to English works', true, enHeading);
+
   await go('/');
   await sleep(500);
   await screenshot('home');

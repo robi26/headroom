@@ -61,7 +61,7 @@ public class EqPlaygroundTrackTests : WebTestContext
     {
         var cut = Render<EqPlayground>();
         ChooseYourTrack(cut);
-        Tracks.NextImport = () => throw new TrackImportException("This browser can't play \"x.xyz\".");
+        Tracks.NextImport = () => throw new TrackImportException("undecodable", "x.xyz");
 
         cut.Find("#track-file").Change("");
 

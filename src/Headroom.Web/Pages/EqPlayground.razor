@@ -10,16 +10,16 @@
 @using Headroom.Core.Frequencies
 @using Headroom.Web.Storage
 
-<PageTitle>EQ playground · Headroom</PageTitle>
+<PageTitle>@L["Eq.Title"] · Headroom</PageTitle>
 
 <BackToSession Slug="@Back" />
 
 <div class="page-head">
     <div class="titles">
-        <span class="label">Explore · Parametric EQ</span>
-        <h1>EQ playground</h1>
+        <span class="label">@L["Eq.Label"]</span>
+        <h1>@L["Eq.Title"]</h1>
     </div>
-    <SegmentedControl TValue="SourceKind" Label="Source" Options="SourceOptions" Value="_source" ValueChanged="SetSourceAsync" />
+    <SegmentedControl TValue="SourceKind" Label="@L["Eq.Source"]" Options="SourceOptions" Value="_source" ValueChanged="SetSourceAsync" />
 </div>
 
 @if (!Listening.IsConfigured)
@@ -29,14 +29,14 @@
 
 @if (_experimentError is not null)
 {
-    <p class="error" role="alert">The guided experiment could not be loaded, so the playground starts with its usual settings. @_experimentError</p>
+    <p class="error" role="alert">@L["Eq.ExperimentError", _experimentError ?? ""]</p>
 }
 
 <div class="layout">
     <div class="main">
         <div class="toolbar">
             <button type="button" id="eq-play" class="btn primary play" disabled="@(!Ready || !Listening.IsConfigured || !HasSource)"
-                    aria-label="@(Playing ? "Stop" : "Play")" @onclick="TogglePlayAsync">
+                    aria-label="@(Playing ? L["Common.Stop"] : L["Common.Play"])" @onclick="TogglePlayAsync">
                 @if (Playing)
                 {
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" /></svg>
@@ -46,7 +46,7 @@
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
                 }
             </button>
-            <SegmentedControl TValue="MonitorPath" Label="Monitor" Options="MonitorOptions" Value="_monitor" ValueChanged="SetMonitorAsync" />
+            <SegmentedControl TValue="MonitorPath" Label="@L["Common.Monitor"]" Options="MonitorOptions" Value="_monitor" ValueChanged="SetMonitorAsync" />
             <LevelMeter />
         </div>
 
@@ -54,17 +54,17 @@
         {
             <section class="card tracks" aria-labelledby="tracks-title">
                 <div class="tracks-head">
-                    <h2 id="tracks-title">Your tracks</h2>
+                    <h2 id="tracks-title">@L["Tracks.Title"]</h2>
                     <label class="btn add-track" for="track-file" aria-disabled="@(_importing ? "true" : "false")">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                        Add a music file
+                        @L["Tracks.Add"]
                         <input id="track-file" type="file" class="sr-only" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav"
                                disabled="@_importing" @ref="_fileInput" @onchange="ImportTrackAsync" />
                     </label>
                 </div>
                 @if (_importing)
                 {
-                    <p class="muted small" role="status">Reading and measuring the file…</p>
+                    <p class="muted small" role="status">@L["Tracks.Reading"]</p>
                 }
                 @if (_trackError is not null)
                 {
@@ -72,7 +72,7 @@
                 }
                 @if (_tracks.Count == 0)
                 {
-                    <p class="muted">Add a song you know well: hearing an EQ on familiar music teaches more than any test signal.</p>
+                    <p class="muted">@L["Tracks.Empty"]</p>
                 }
                 else
                 {
@@ -85,39 +85,39 @@
                                     <span class="track-name">@t.Name</span>
                                     <span class="mono muted small">@Duration(t.DurationSeconds)</span>
                                 </button>
-                                <button type="button" class="remove" aria-label="@($"Remove {t.Name}")" title="Remove from this browser" @onclick="() => RemoveTrackAsync(t.Id)">
+                                <button type="button" class="remove" aria-label="@L["Tracks.Remove", t.Name]" title="@L["Tracks.RemoveTitle"]" @onclick="() => RemoveTrackAsync(t.Id)">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                                 </button>
                             </li>
                         }
                     </ul>
                 }
-                <p class="muted small">Files stay in this browser; nothing is uploaded. Each track loops and plays at the same reference level as the pink noise.</p>
+                <p class="muted small">@L["Tracks.Privacy"]</p>
             </section>
         }
 
-        <section class="card analyzer" aria-label="Spectrum and EQ curve">
+        <section class="card analyzer" aria-label="@L["Eq.PlotRegion"]">
             <div class="analyzer-head">
                 <div class="legend">
-                    <span><i class="swatch-b-area"></i>B spectrum</span>
-                    <span><i class="swatch-a-line"></i>A spectrum</span>
-                    <span><i class="swatch-curve"></i>EQ curve (all bands)</span>
+                    <span><i class="swatch-b-area"></i>@L["Eq.LegendB"]</span>
+                    <span><i class="swatch-a-line"></i>@L["Eq.LegendA"]</span>
+                    <span><i class="swatch-curve"></i>@L["Eq.LegendCurve"]</span>
                     @if (_plotOptions.ShowBands)
                     {
-                        <span><i class="swatch-bands"></i>Each band</span>
+                        <span><i class="swatch-bands"></i>@L["Eq.LegendBands"]</span>
                     }
                 </div>
                 <div class="toolbar">
-                    <label class="check" for="eq-smoothing">Bands
+                    <label class="check" for="eq-smoothing">@L["Eq.Smoothing"]
                         <select id="eq-smoothing" value="@_smoothing" @onchange="SetSmoothing">
-                            <option value="3">1/3 oct</option>
-                            <option value="6">1/6 oct</option>
-                            <option value="12">1/12 oct</option>
-                            <option value="24">1/24 oct</option>
+                            <option value="3">@L["Eq.Oct", "1/3"]</option>
+                            <option value="6">@L["Eq.Oct", "1/6"]</option>
+                            <option value="12">@L["Eq.Oct", "1/12"]</option>
+                            <option value="24">@L["Eq.Oct", "1/24"]</option>
                         </select>
                     </label>
-                    <label class="check"><input type="checkbox" id="eq-show-bands" checked="@_plotOptions.ShowBands" @onchange="ToggleBandCurves" /> Band curves</label>
-                    <label class="check"><input type="checkbox" checked="@_plotOptions.PeakHold" @onchange="TogglePeakHold" /> Peak hold</label>
+                    <label class="check"><input type="checkbox" id="eq-show-bands" checked="@_plotOptions.ShowBands" @onchange="ToggleBandCurves" /> @L["Eq.BandCurves"]</label>
+                    <label class="check"><input type="checkbox" checked="@_plotOptions.PeakHold" @onchange="TogglePeakHold" /> @L["Eq.PeakHold"]</label>
                 </div>
             </div>
             @if (_loaded)
@@ -129,14 +129,14 @@
                 @* The plot attaches once, with its initial bands: wait until an experiment preset is known. *@
                 <div class="plot-placeholder" aria-hidden="true"></div>
             }
-            <p class="hint muted">Drag the numbered points, or focus one and use the arrow keys (Shift for bigger steps, Page Up/Down for Q). The mouse wheel over the plot changes Q.</p>
+            <p class="hint muted">@L["Eq.Hint"]</p>
         </section>
 
         <div class="bands-head">
-            <span class="label">Bands</span>
-            <span class="mono muted">@_bands.Count of @EqLimits.MaxBands</span>
+            <span class="label">@L["Eq.Smoothing"]</span>
+            <span class="mono muted">@L["Common.XOfY", _bands.Count, EqLimits.MaxBands]</span>
         </div>
-        <div class="bands" role="group" aria-label="Bands">
+        <div class="bands" role="group" aria-label="@L["Eq.Smoothing"]">
             @for (var i = 0; i < _bands.Count; i++)
             {
                 var index = i;
@@ -151,25 +151,25 @@
             {
                 <button type="button" class="band add" @onclick="AddBandAsync">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                    Add band
+                    @L["Eq.AddBand"]
                 </button>
             }
         </div>
 
         <section class="card editor" style="--band: @BandColour(_selected)" aria-labelledby="band-title">
             <div class="editor-head">
-                <h2 id="band-title"><i class="band-dot" aria-hidden="true"></i>Band @(_selected + 1)</h2>
+                <h2 id="band-title"><i class="band-dot" aria-hidden="true"></i>@L["Eq.Band", _selected + 1]</h2>
                 <div class="toolbar">
-                    <SegmentedControl TValue="FilterKind" Label="Filter type" Options="KindOptions" Value="Selected.Kind" ValueChanged="SetKindAsync" />
+                    <SegmentedControl TValue="FilterKind" Label="@L["Eq.FilterType"]" Options="KindOptions" Value="Selected.Kind" ValueChanged="SetKindAsync" />
                     <button type="button" class="btn" disabled="@(!EqBands.CanRemove(_bands))"
-                            title="@(EqBands.CanRemove(_bands) ? null : "An EQ keeps at least one band")" @onclick="RemoveBandAsync">
-                        Remove band
+                            title="@(EqBands.CanRemove(_bands) ? null : L["Eq.KeepOneBand"].Value)" @onclick="RemoveBandAsync">
+                        @L["Eq.RemoveBand"]
                     </button>
                 </div>
             </div>
             <div class="fields">
                 <div class="field">
-                    <div class="field-head"><label class="label" for="eq-freq">Frequency</label><span class="mono">@AudioFormat.Hz(Selected.FrequencyHz)</span></div>
+                    <div class="field-head"><label class="label" for="eq-freq">@L["Common.Frequency"]</label><span class="mono">@AudioFormat.Hz(Selected.FrequencyHz)</span></div>
                     <input id="eq-freq" type="range" min="0" max="1000" step="1" value="@FrequencyPosition"
                            aria-valuetext="@AudioFormat.Hz(Selected.FrequencyHz)" @oninput="OnFrequencyInput" />
                 </div>
@@ -183,7 +183,7 @@
                     <div class="field">
                         <div class="field-head">
                             <label class="label" for="eq-q">Q</label>
-                            <span class="mono">@AudioFormat.Q(Selected.Q) <span class="muted">≈ @AudioFormat.Octaves(FrequencyMath.BandwidthOctavesFromQ(Selected.Q))</span></span>
+                            <span class="mono">@AudioFormat.Q(Selected.Q) <span class="muted">≈ @L.OctaveWidth(FrequencyMath.BandwidthOctavesFromQ(Selected.Q))</span></span>
                         </div>
                         <input id="eq-q" type="range" min="0" max="1000" step="1" value="@QPosition"
                                aria-valuetext="Q @AudioFormat.Q(Selected.Q)" @oninput="OnQInput" />
@@ -192,8 +192,8 @@
                 else
                 {
                     <div class="field">
-                        <span class="label">Slope</span>
-                        <span class="muted small">Shelf with slope S = 1, the steepest without overshoot. Q does not apply.</span>
+                        <span class="label">@L["Eq.Slope"]</span>
+                        <span class="muted small">@L["Eq.ShelfSlope"]</span>
                     </div>
                 }
             </div>
@@ -201,7 +201,7 @@
 
         @if (EngineError is not null)
         {
-            <p class="error" role="alert">Audio problem: @EngineError</p>
+            <p class="error" role="alert">@L["Common.AudioProblem", EngineError]</p>
         }
     </div>
 
@@ -213,11 +213,11 @@
         else
         {
             <section class="card help" aria-labelledby="q-help">
-                <span class="label">What you're changing</span>
-                <h2 id="q-help">Q sets how wide a bell is</h2>
-                <p class="muted">A high Q affects a narrow slice of the spectrum and sounds like a resonance. A low Q changes the tone of a whole region.</p>
+                <span class="label">@L["Eq.HelpLabel"]</span>
+                <h2 id="q-help">@L["Eq.HelpTitle"]</h2>
+                <p class="muted">@L["Eq.HelpText"]</p>
                 <table class="mono">
-                    <thead><tr><th scope="col">Q</th><th scope="col">Bandwidth</th></tr></thead>
+                    <thead><tr><th scope="col">Q</th><th scope="col">@L["Eq.Bandwidth"]</th></tr></thead>
                     <tbody>
                         @foreach (var octaves in new[] { 2.0, 1.0, 1.0 / 3, 1.0 / 6 })
                         {
@@ -227,9 +227,9 @@
                 </table>
             </section>
             <section class="card help">
-                <span class="label">Guided experiments</span>
-                <p class="muted">Short, step-by-step listening tasks with presets.</p>
-                <a href="explore">Browse experiments</a>
+                <span class="label">@L["Explore.Experiments"]</span>
+                <p class="muted">@L["Eq.ExperimentsText"]</p>
+                <a href="explore">@L["Eq.BrowseExperiments"]</a>
             </section>
         }
     </aside>
@@ -241,14 +241,14 @@
 
     private const string SourceSettingKey = "explore-source";
 
-    private static readonly IReadOnlyList<SegmentOption<SourceKind>> SourceOptions =
-        [new(SourceKind.PinkNoise, "Pink noise"), new(SourceKind.Clip, "Your track")];
+    private IReadOnlyList<SegmentOption<SourceKind>> SourceOptions =>
+        [new(SourceKind.PinkNoise, L["Source.Pink"]), new(SourceKind.Clip, L["Source.YourTrack"])];
 
-    private static readonly IReadOnlyList<SegmentOption<MonitorPath>> MonitorOptions =
-        [new(MonitorPath.A, "A · Original"), new(MonitorPath.B, "B · With EQ")];
+    private IReadOnlyList<SegmentOption<MonitorPath>> MonitorOptions =>
+        [new(MonitorPath.A, L["Eq.MonitorA"]), new(MonitorPath.B, L["Eq.MonitorB"])];
 
-    private static readonly IReadOnlyList<SegmentOption<FilterKind>> KindOptions =
-        [new(FilterKind.LowShelf, "Low shelf"), new(FilterKind.Peaking, "Bell"), new(FilterKind.HighShelf, "High shelf")];
+    private IReadOnlyList<SegmentOption<FilterKind>> KindOptions =>
+        [new(FilterKind.LowShelf, L["Filter.LowShelf"]), new(FilterKind.Peaking, L["Filter.Peaking"]), new(FilterKind.HighShelf, L["Filter.HighShelf"])];
 
     [SupplyParameterFromQuery(Name = "experiment")] public string? ExperimentId { get; set; }
 
@@ -440,7 +440,7 @@
         catch (JSException ex)
         {
             _tracks = [];
-            _trackError = $"Your tracks could not be loaded: {ex.Message}";
+            _trackError = L["Tracks.LoadError", ex.Message];
         }
     }
 
@@ -493,11 +493,11 @@
         }
         catch (TrackImportException ex)
         {
-            _trackError = ex.Message;
+            _trackError = L[$"Tracks.Error.{ex.Code}", ex.Detail];
         }
         catch (JSException ex)
         {
-            _trackError = $"The file could not be stored in this browser: {ex.Message}";
+            _trackError = L["Tracks.StoreError", ex.Message];
         }
         finally
         {
@@ -583,18 +583,13 @@
             ? v
             : null;
 
-    private static string KindName(FilterKind kind) => kind switch
-    {
-        FilterKind.LowShelf => "Low shelf",
-        FilterKind.HighShelf => "High shelf",
-        _ => "Bell",
-    };
+    private string KindName(FilterKind kind) => L[$"Filter.{kind}"];
 
-    private static string BandwidthName(double octaves) => octaves switch
+    private string BandwidthName(double octaves) => octaves switch
     {
-        >= 2 => "2 octaves",
-        >= 1 => "1 octave",
-        > 0.3 => "1/3 octave",
-        _ => "1/6 octave",
+        >= 2 => L["Eq.Width2"],
+        >= 1 => L["Eq.Width1"],
+        > 0.3 => L["Eq.Width3"],
+        _ => L["Eq.Width6"],
     };
 }

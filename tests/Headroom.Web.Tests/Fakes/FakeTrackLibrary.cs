@@ -21,7 +21,7 @@ public sealed class FakeTrackLibrary : ITrackLibrary
 
     public Task<TrackInfo> ImportAsync(ElementReference fileInput)
     {
-        var track = (NextImport ?? throw new TrackImportException("No file was chosen."))();
+        var track = (NextImport ?? throw new TrackImportException("no-file", ""))();
         Tracks.Insert(0, track);
         return Task.FromResult(track);
     }

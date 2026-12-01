@@ -1,4 +1,5 @@
-import type { FilterKind, ProcessorSpec } from './types';
+import { t } from './i18n';
+import type { ProcessorSpec } from './types';
 
 // Shared scales and limits. The C# side has the same limits in Headroom.Core.Eq.EqLimits.
 
@@ -56,20 +57,12 @@ export function formatDb(db: number): string {
   return `${sign}${Math.abs(db).toFixed(1)} dB`;
 }
 
-const KIND_NAMES: Record<FilterKind, string> = {
-  peaking: 'Bell',
-  lowshelf: 'Low shelf',
-  highshelf: 'High shelf',
-  highpass: 'High-pass 12 dB/oct',
-  highpass24: 'High-pass 24 dB/oct',
-};
-
+/** Screen-reader text of a band node, e.g. "Band 2, Bell, 500 Hz, +2.0 dB, Q 1.41", in the page language. */
 export function describeBand(index: number, band: ProcessorSpec): string {
-  if (band.kind === 'highpass' || band.kind === 'highpass24') {
-    return `Band ${index + 1}, ${KIND_NAMES[band.kind]}, ${formatHz(band.frequencyHz)}`;
-  }
+  const name = `${t('band', index + 1)}, ${t(band.kind)}, ${formatHz(band.frequencyHz)}`;
+  if (band.kind === 'highpass' || band.kind === 'highpass24') return name;
   const q = band.kind === 'peaking' ? `, Q ${band.q.toFixed(2)}` : '';
-  return `Band ${index + 1}, ${KIND_NAMES[band.kind]}, ${formatHz(band.frequencyHz)}, ${formatDb(band.gainDb)}${q}`;
+  return `${name}, ${formatDb(band.gainDb)}${q}`;
 }
 
 function trim(text: string): string {

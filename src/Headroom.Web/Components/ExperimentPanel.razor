@@ -1,7 +1,7 @@
 @using Headroom.Core.Experiments
 
 <section class="card panel" aria-labelledby="experiment-title">
-    <span class="label accent">Guided experiment · step @(Step + 1) of @Experiment.Steps.Count</span>
+    <span class="label accent">@L["Experiment.StepOf", Step + 1, Experiment.Steps.Count]</span>
     <h2 id="experiment-title">@Experiment.Title</h2>
     <ol class="steps">
         @for (var i = 0; i < Experiment.Steps.Count; i++)
@@ -15,14 +15,14 @@
         }
     </ol>
     <div class="actions">
-        <button type="button" class="btn" disabled="@(Step == 0)" @onclick="() => StepChanged.InvokeAsync(Step - 1)">Back</button>
+        <button type="button" class="btn" disabled="@(Step == 0)" @onclick="() => StepChanged.InvokeAsync(Step - 1)">@L["Common.Back"]</button>
         @if (Step < Experiment.Steps.Count - 1)
         {
-            <button type="button" class="btn primary" @onclick="() => StepChanged.InvokeAsync(Step + 1)">Next step</button>
+            <button type="button" class="btn primary" @onclick="() => StepChanged.InvokeAsync(Step + 1)">@L["Experiment.NextStep"]</button>
         }
         else
         {
-            <a class="btn primary" href="explore">Finish</a>
+            <a class="btn primary" href="explore">@L["Experiment.Finish"]</a>
         }
     </div>
 </section>
