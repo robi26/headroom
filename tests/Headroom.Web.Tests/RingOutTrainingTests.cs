@@ -29,6 +29,16 @@ public class RingOutTrainingTests : WebTestContext
     private Task MoveNotchAsync(IRenderedComponent<RingOutTraining> cut, double hz) =>
         cut.InvokeAsync(() => Plot.Listener!.OnBandChangedAsync(0, NotchAt(hz), final: false));
 
+    /// <summary>
+    /// Clicks Next once it is enabled, like a person: the answer may still be being stored for a moment
+    /// (on a busy machine the end of a question can finish after the event returns).
+    /// </summary>
+    private static void ClickNextWhenReady(IRenderedComponent<RingOutTraining> cut)
+    {
+        cut.WaitForState(() => cut.FindAll("#next:not([disabled])").Count == 1, TimeSpan.FromSeconds(5));
+        cut.Find("#next").Click();
+    }
+
     [Fact]
     public async Task The_notch_starts_away_from_the_ring_with_gain_and_q_locked_and_nothing_rings_before_play()
     {
@@ -98,11 +108,11 @@ public class RingOutTrainingTests : WebTestContext
         await MoveNotchAsync(cut, session.Current.FrequencyHz);
         Assert.Equal(7, session.ScoreAt(0)!.Points);
 
-        cut.Find("#next").Click();
-        Assert.Equal(session.Questions[1].FrequencyHz, Engine.Ring!.FrequencyHz);
+        ClickNextWhenReady(cut);
+        cut.WaitForAssertion(() => Assert.Equal(session.Questions[1].FrequencyHz, Engine.Ring?.FrequencyHz));
         cut.Find("#give-up").Click();
 
-        Assert.Equal("Missed", cut.Find("#verdict-title").TextContent);
+        cut.WaitForAssertion(() => Assert.Equal("Missed", cut.Find("#verdict-title").TextContent));
         Assert.Equal((false, 0), (Progress.RingOutResults[1].Pulled, Progress.RingOutResults[1].Points));
     }
 
@@ -116,11 +126,14 @@ public class RingOutTrainingTests : WebTestContext
         await MoveNotchAsync(cut, session.Current.FrequencyHz);
 
         cut.Find("#replay-ring").Click();
-        Assert.Equal(0, Engine.Chain[0].GainDb);
-        Assert.Equal(session.Current.FrequencyHz, Engine.Ring!.FrequencyHz);
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(0, Engine.Chain[0].GainDb);
+            Assert.Equal(session.Current.FrequencyHz, Engine.Ring?.FrequencyHz);
+        });
 
         cut.Find("#replay-notched").Click();
-        Assert.Equal(RingOutLevel.NotchGainDb, Engine.Chain[0].GainDb);
+        cut.WaitForAssertion(() => Assert.Equal(RingOutLevel.NotchGainDb, Engine.Chain[0].GainDb));
     }
 
     [Fact]
@@ -146,13 +159,14 @@ public class RingOutTrainingTests : WebTestContext
 
         for (var i = 0; i < session.QuestionCount; i++)
         {
+            cut.WaitForAssertion(() => Assert.Equal(session.Current.FrequencyHz, Engine.Ring?.FrequencyHz));
             _clock.Advance(session.Current.DelaySeconds + 2);
             await MoveNotchAsync(cut, session.Current.FrequencyHz);
-            cut.Find("#next").Click();
+            ClickNextWhenReady(cut);
         }
 
+        cut.WaitForAssertion(() => Assert.Contains("5 of 5 rings pulled", cut.Markup, StringComparison.Ordinal));
         Assert.Contains("Session complete", cut.Markup, StringComparison.Ordinal);
-        Assert.Contains("5 of 5 rings pulled", cut.Markup, StringComparison.Ordinal);
         Assert.True(Progress.Sessions.Single().IsComplete);
     }
 

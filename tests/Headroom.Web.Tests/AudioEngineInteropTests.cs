@@ -91,9 +91,14 @@ public class AudioEngineInteropTests
     {
         public List<string> Calls { get; } = [];
 
+        /// <summary>Concurrent callers resume on thread-pool threads (RunContinuationsAsynchronously), so recording needs a lock.</summary>
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
         {
-            Calls.Add(identifier);
+            lock (Calls)
+            {
+                Calls.Add(identifier);
+            }
+
             return ValueTask.FromResult(default(TValue)!);
         }
 
