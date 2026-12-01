@@ -5,6 +5,7 @@
 // Usually started by tests/e2e/run.sh, which also starts the app and geckodriver.
 //   node tests/e2e/smoke.mjs --app http://localhost:5280 --webdriver http://localhost:4444 --out tests/e2e/artifacts
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 const { values: args } = parseArgs({
@@ -74,6 +75,24 @@ function check(name, ok, detail) {
 const meterText = () => text('.hr-meter__text');
 const blazorError = () => exec("const e = document.getElementById('blazor-error-ui'); return e && getComputedStyle(e).display !== 'none';");
 const text = (css) => exec('const e = document.querySelector(arguments[0]); return e ? e.textContent.trim() : null;', [css]);
+
+/** A short 16-bit stereo WAV (220 Hz + 3 kHz), to import as the user's own track. */
+function writeTestWav(path, seconds = 2, rate = 48000) {
+  const frames = seconds * rate;
+  const data = Buffer.alloc(frames * 4);
+  for (let i = 0; i < frames; i++) {
+    const t = i / rate;
+    const v = Math.round(8000 * (Math.sin(2 * Math.PI * 220 * t) + 0.5 * Math.sin(2 * Math.PI * 3000 * t)));
+    data.writeInt16LE(v, i * 4);
+    data.writeInt16LE(v, i * 4 + 2);
+  }
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0); header.writeUInt32LE(36 + data.length, 4); header.write('WAVE', 8);
+  header.write('fmt ', 12); header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(2, 22);
+  header.writeUInt32LE(rate, 24); header.writeUInt32LE(rate * 4, 28); header.writeUInt16LE(4, 32); header.writeUInt16LE(16, 34);
+  header.write('data', 36); header.writeUInt32LE(data.length, 40);
+  writeFileSync(path, Buffer.concat([header, data]));
+}
 
 async function screenshot(name) {
   const png = await wd('GET', s('/screenshot'));
@@ -195,6 +214,28 @@ try {
   await screenshot('eq-playground');
   await click('#eq-play');
 
+  // 3b. Own track: pick a file, play it, still there after a reload
+  const wav = resolve(OUT, 'smoke-track.wav');
+  writeTestWav(wav);
+  await go('/explore/eq');
+  await waitFor('EQ page', () => exec("return !!document.getElementById('eq-play')"));
+  await exec("[...document.querySelectorAll('[aria-label=Source] button')].find((b) => b.textContent.trim() === 'Your track').click()");
+  await waitFor('track file input', () => exec("return !!document.getElementById('track-file')"));
+  await keys('#track-file', wav);
+  const trackName = await waitFor('imported track', () => text('.track[aria-pressed=true] .track-name'));
+  check('track: an imported file is listed and selected', trackName === 'smoke-track', trackName);
+  await click('#eq-play');
+  await sleep(1200);
+  const trackMeter = await waitFor('track meter', async () => { const t = await meterText(); return t && t.startsWith('RMS') ? t : null; }, 5000).catch(() => meterText());
+  check('track: it plays (output meter shows a level)', String(trackMeter).startsWith('RMS'), trackMeter);
+  check('track: no Blazor error or audio problem', !(await blazorError()) && !(await exec("return [...document.querySelectorAll('[role=alert]')].some((e) => e.textContent.includes('Audio problem'))")));
+  await screenshot('eq-own-track');
+  await click('#eq-play');
+  await go('/explore/eq');
+  const restored = await waitFor('track after reload', () => text('.track[aria-pressed=true] .track-name'));
+  check('track: still there and selected after a full page load', restored === 'smoke-track', restored);
+  await exec("[...document.querySelectorAll('[aria-label=Source] button')].find((b) => b.textContent.trim() === 'Pink noise').click()");
+
   // 4. Experiment preset
   await go('/explore/eq?experiment=what-q-does');
   const preset = await waitFor('experiment preset', async () => {
@@ -224,6 +265,43 @@ try {
   check('tone: no Blazor error', !(await blazorError()));
   await screenshot('tone-generator');
   await click('#tone-play');
+
+  // 6. Train: question with the spectrum hidden, result reveal, answers stored in IndexedDB
+  await go('/train');
+  await click('#start-eq-band');
+  await waitFor('exercise question', () => text('#check'));
+  check('train: the spectrum is hidden while the question is open', (await exec("return document.querySelectorAll('.hr-plot').length")) === 0);
+  await screenshot('train-question');
+  await click('#exercise-play');
+  await exec("document.querySelectorAll('.key')[1].click()");
+  await click('#check');
+  const verdict = await waitFor('verdict', () => text('#verdict-title'));
+  await sleep(1000);
+  check('train: the result shows spectra and the applied EQ', (await canvasInk()) > 1000, { verdict, ink: await canvasInk() });
+  const markers = await exec("return [...document.querySelectorAll('.hr-plot__marker')].map((m) => m.textContent)");
+  check('train: the result marks the right band', markers.some((m) => m.startsWith('Answer')), markers);
+  await wd('POST', s('/timeouts'), { script: 10000 });
+  const stored = await wd('POST', s('/execute/async'), {
+    args: [],
+    script: `const done = arguments[arguments.length - 1];
+      const open = indexedDB.open('headroom');
+      open.onerror = () => done({ error: String(open.error) });
+      open.onsuccess = () => {
+        const db = open.result, tx = db.transaction(['sessions', 'results']), out = { version: db.version };
+        tx.objectStore('sessions').getAll().onsuccess = (e) => { out.sessions = e.target.result.map((x) => ({ answered: x.answered, kind: x.kind })); };
+        tx.objectStore('results').count().onsuccess = (e) => { out.results = e.target.result; };
+        tx.oncomplete = () => { db.close(); done(out); };
+      };`,
+  });
+  check('train: session and answer are stored in IndexedDB', stored.results === 1 && stored.sessions?.[0]?.answered === 1, stored);
+  check('train: no Blazor error', !(await blazorError()));
+  await screenshot('train-result');
+  await click('#next');
+  check('train: next question', (await waitFor('question 2', async () => ((await text('h1')) ?? '').includes('Question 2') && text('h1'))).includes('Question 2'));
+  await click('#exercise-play');
+  await go('/train');
+  await waitFor('recent sessions', () => text('.recent'));
+  await screenshot('train');
 
   await go('/');
   await sleep(500);

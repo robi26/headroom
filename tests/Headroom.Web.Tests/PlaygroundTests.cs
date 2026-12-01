@@ -10,7 +10,7 @@ public class PlaygroundTests : WebTestContext
     {
         Render<Playground>();
 
-        Assert.Equal(["output:-6", "source:PinkNoise", "chain:1", "monitor:A"], Engine.Calls);
+        Assert.Equal(["output:-6", "match:0", "source:PinkNoise", "chain:1", "monitor:A"], Engine.Calls);
     }
 
     [Fact]

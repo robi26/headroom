@@ -8,6 +8,8 @@
 
 <PageTitle>Tone generator · Headroom</PageTitle>
 
+<BackToSession Slug="@Back" />
+
 <div class="page-head">
     <div class="titles">
         <span class="label">Explore · Sine tone</span>
@@ -103,6 +105,12 @@
 
     [SupplyParameterFromQuery(Name = "experiment")] public string? ExperimentId { get; set; }
 
+    /// <summary>Frequency to start at, e.g. from an exercise result.</summary>
+    [SupplyParameterFromQuery(Name = "hz")] public double? StartHz { get; set; }
+
+    /// <summary>Exercise to offer a way back to ("Open in Explore").</summary>
+    [SupplyParameterFromQuery(Name = "back")] public string? Back { get; set; }
+
     private double _frequencyHz = 1000;
     private Experiment? _experiment;
     private int _step;
@@ -129,6 +137,10 @@
         else
         {
             _experiment = null;
+            if (StartHz is { } start)
+            {
+                _frequencyHz = Math.Round(Math.Clamp(start, 20, 20000), 1);
+            }
         }
 
         await base.OnInitializedAsync();

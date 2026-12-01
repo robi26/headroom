@@ -9,6 +9,8 @@ export interface Theme {
   lineStrong: string;
   plot: string;
   bad: string;
+  good: string;
+  near: string;
   fontMono: string;
   /** Colours of EQ bands 1-5. */
   bands: string[];
@@ -27,6 +29,8 @@ export function readTheme(element: Element): Theme {
     lineStrong: token('--line-strong', '#2F3643'),
     plot: token('--plot', '#0D1015'),
     bad: token('--bad', '#F06A5B'),
+    good: token('--good', '#3FC1A5'),
+    near: token('--near', '#F2C46A'),
     fontMono: token('--font-mono', 'ui-monospace, monospace'),
     bands: [
       token('--band-1', '#4CC38A'),

@@ -25,6 +25,12 @@ public interface IAudioEngine
     /// <summary>Crossfades to path A (original) or B (processed).</summary>
     ValueTask SetMonitorAsync(MonitorPath path);
 
+    /// <summary>
+    /// Gain of path B in dB that makes A and B equally loud (ADR-0008); 0 turns matching off.
+    /// Spectra are measured before this gain.
+    /// </summary>
+    ValueTask SetLevelMatchAsync(double pathBGainDb);
+
     /// <summary>Master output level from the listening setup (ADR-0008).</summary>
     ValueTask SetOutputLevelAsync(double levelDb);
 

@@ -4,7 +4,7 @@ import { LevelMeter } from './widgets/levelMeter';
 import type { PlotOptions, ProcessorSpec } from './types';
 
 export { AudioEngine } from './engine';
-export type { EngineStatus, FilterKind, MonitorPath, PlotOptions, ProcessorSpec, SourceKind, SourceSpec } from './types';
+export type { EngineStatus, FilterKind, MarkerTone, MonitorPath, PlotMarker, PlotOptions, ProcessorSpec, SourceKind, SourceSpec } from './types';
 
 /** Entry point for Blazor: `module.invokeAsync("createEngine")` returns an object reference. */
 export function createEngine(): AudioEngine {

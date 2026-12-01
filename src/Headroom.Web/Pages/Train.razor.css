@@ -1,0 +1,62 @@
+.titles { display: flex; flex-direction: column; gap: var(--space-2); }
+.path-a { color: var(--a); }
+.intro { max-width: 62ch; }
+
+.resume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 20px 22px;
+  border-color: var(--a);
+}
+.resume div:first-child { display: flex; flex-direction: column; gap: var(--space-1); }
+
+.exercises {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: var(--space-5);
+}
+.exercise { display: flex; flex-direction: column; gap: var(--space-4); padding: 26px; }
+.exercise > .btn { align-self: flex-start; margin-top: auto; }
+.exercise-head { display: flex; flex-direction: column; gap: var(--space-2); }
+.exercise-head h2 { font-size: var(--text-xl); }
+
+.levels { display: flex; flex-direction: column; gap: var(--space-2); }
+.level {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--line-strong);
+  background: var(--ground);
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.level:hover { color: var(--text); border-color: var(--label); }
+.level[aria-pressed="true"] { border-color: var(--text); background: var(--panel-2); color: var(--text); }
+.level-number {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel-2);
+  font-size: var(--text-s);
+}
+.level[aria-pressed="true"] .level-number { background: var(--text); color: var(--ground); }
+.level-text { flex: 1; font-size: 0.875rem; }
+.best { font-size: var(--text-s); color: var(--good); }
+
+.recent { display: flex; flex-direction: column; gap: var(--space-3); }
+.recent table { width: 100%; border-collapse: collapse; font-size: var(--text-s); }
+.recent th { text-align: left; font-weight: 500; color: var(--label); padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line-strong); }
+.recent td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); }
+.recent .num { text-align: right; padding-right: 0; }

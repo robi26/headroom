@@ -25,6 +25,9 @@ public sealed class AudioEngine(IJSRuntime js) : IAudioEngine, IAsyncDisposable
     public async ValueTask SetMonitorAsync(MonitorPath path) =>
         await (await EngineAsync()).InvokeVoidAsync("setMonitor", path);
 
+    public async ValueTask SetLevelMatchAsync(double pathBGainDb) =>
+        await (await EngineAsync()).InvokeVoidAsync("setLevelMatch", pathBGainDb);
+
     public async ValueTask SetOutputLevelAsync(double levelDb) =>
         await (await EngineAsync()).InvokeVoidAsync("setOutputLevel", levelDb);
 

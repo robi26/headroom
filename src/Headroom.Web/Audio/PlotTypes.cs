@@ -1,6 +1,20 @@
+using System.Text.Json.Serialization;
 using Headroom.Core.Audio;
 
 namespace Headroom.Web.Audio;
+
+/// <summary>Colour of a plot marker, from the feedback tokens. Mirrors MarkerTone in types.ts.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<MarkerTone>))]
+public enum MarkerTone
+{
+    [JsonStringEnumMemberName("good")] Good,
+    [JsonStringEnumMemberName("near")] Near,
+    [JsonStringEnumMemberName("bad")] Bad,
+    [JsonStringEnumMemberName("text")] Text,
+}
+
+/// <summary>A labelled vertical line at one frequency, e.g. "Answer · 2 kHz" on a result.</summary>
+public sealed record PlotMarker(double FrequencyHz, string Label, MarkerTone Tone, bool Dashed = false);
 
 /// <summary>Display options of the analyzer plot. Mirrors PlotOptions in src/audio-engine/src/types.ts.</summary>
 public sealed record PlotOptions(
@@ -10,13 +24,17 @@ public sealed record PlotOptions(
     bool ShowB,
     double SmoothingOctaves = 1.0 / 6,
     bool PeakHold = false,
-    bool ShowBands = true)
+    bool ShowBands = true,
+    IReadOnlyList<PlotMarker>? Markers = null)
 {
     /// <summary>EQ playground: both spectra, each band's curve, the summed curve and draggable band nodes.</summary>
     public static PlotOptions Equaliser { get; } = new(Editable: true, ShowCurve: true, ShowA: true, ShowB: true);
 
     /// <summary>A single spectrum (path A), e.g. for the tone generator.</summary>
     public static PlotOptions Spectrum { get; } = new(Editable: false, ShowCurve: false, ShowA: true, ShowB: false, ShowBands: false);
+
+    /// <summary>Result of an EQ question: both spectra and the applied curve, nothing to drag.</summary>
+    public static PlotOptions EqResult { get; } = new(Editable: false, ShowCurve: true, ShowA: true, ShowB: true, ShowBands: false);
 }
 
 /// <summary>Live handle to an attached analyzer plot.</summary>

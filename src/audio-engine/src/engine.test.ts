@@ -3,11 +3,13 @@ import {
   AudioEngine,
   DEFAULT_OUTPUT_DB,
   FREQUENCY_TIME_CONSTANT,
+  GRAPH_SAMPLE_RATE,
   LIMITER_PROCESSOR_NAME,
   RELEASE_SECONDS,
   TIME_CONSTANT,
 } from './engine';
 import { LIMITER_PROCESSOR } from './limiterDsp';
+import loudnessMatchCs from '../../Headroom.Core/Audio/LoudnessMatch.cs?raw';
 import { dbToGain } from './decibels';
 import { FakeAudioBuffer, FakeAudioContext, FakeBufferSource, type ParamEvent } from './testing/fakeAudioContext';
 
@@ -180,6 +182,27 @@ describe('AudioEngine graph and controls', () => {
     expect(DEFAULT_OUTPUT_DB).toBe(-6);
   });
 
+  it('applies the level match to path B only, and only while B is heard', async () => {
+    engine.setLevelMatch(-3);
+    engine.setMonitor('b');
+    await engine.prepare();
+    // Built in this order: input, gainA, gainB, master.
+    const [, gainA, gainB] = ctx.gains;
+    expect(gainA!.gain.value).toBe(0);
+    expect(gainB!.gain.value).toBeCloseTo(dbToGain(-3), 9);
+
+    engine.setMonitor('a');
+    expect(gainA!.gain.value).toBe(1);
+    expect(gainB!.gain.value).toBe(0);
+
+    engine.setLevelMatch(-100);
+    engine.setMonitor('b');
+    expect(gainB!.gain.value).toBeCloseTo(dbToGain(-24), 9);
+
+    engine.setLevelMatch(0);
+    expect(gainB!.gain.value).toBe(1);
+  });
+
   it('glides a playing tone to a new frequency without a new voice', async () => {
     await engine.start();
     await engine.setSource({ kind: 'sine', frequencyHz: 440 });
@@ -206,6 +229,18 @@ describe('AudioEngine graph and controls', () => {
     expect(source.buffer).toBeInstanceOf(FakeAudioBuffer);
     expect(source.loop).toBe(true);
     expect(source.voiceGain.gain.events.at(-1)).toMatchObject({ value: Math.pow(10, -3 / 20) });
+  });
+
+  it('keeps only the clip in use decoded', async () => {
+    await engine.start();
+    await engine.setSource({ kind: 'clip', frequencyHz: 0, url: 'a.opus' });
+    await engine.setSource({ kind: 'clip', frequencyHz: 0, url: 'b.opus' });
+    await engine.setSource({ kind: 'pink', frequencyHz: 0 });
+    await engine.setSource({ kind: 'clip', frequencyHz: 0, url: 'b.opus' });
+    await engine.setSource({ kind: 'clip', frequencyHz: 0, url: 'a.opus' });
+
+    // b stays decoded across pink noise; a was dropped for b and is decoded again.
+    expect(loads).toEqual(['a.opus', 'b.opus', 'a.opus']);
   });
 
   it('retries a clip whose load failed', async () => {
@@ -270,5 +305,12 @@ describe('AudioEngine graph and controls', () => {
     await expect(engine.prepare()).rejects.toThrow('no audio device');
     await engine.prepare();
     expect(engine.getAnalysers()).not.toBeNull();
+  });
+});
+
+describe('graph sample rate', () => {
+  it('is the rate .NET computes loudness matching at', () => {
+    const match = loudnessMatchCs.match(/public const double SampleRate = (\d+);/);
+    expect(Number(match?.[1])).toBe(GRAPH_SAMPLE_RATE);
   });
 });

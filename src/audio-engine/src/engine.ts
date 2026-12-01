@@ -13,10 +13,17 @@ export const RELEASE_SECONDS = FADE_SECONDS * 3;
 export const DEFAULT_OUTPUT_DB = -6;
 export const OUTPUT_DB_MIN = -40;
 export const OUTPUT_DB_MAX = 0;
+/** Loudness matching (ADR-0008) only ever corrects a few dB; anything larger is a bug upstream. */
+export const LEVEL_MATCH_DB_LIMIT = 24;
 /** A full-scale sine is loud: keep it near the pink noise reference level (-18 dBFS RMS). */
 export const SINE_LEVEL_DB = -18 + 3;
 /** Glide for tone frequency changes: fast enough to follow a slider, slow enough not to click. */
 export const FREQUENCY_TIME_CONSTANT = 0.015;
+/**
+ * The graph runs at this rate whatever the device uses (the browser resamples at the output), so
+ * filter responses match what .NET computes, e.g. loudness matching in LoudnessMatch.cs.
+ */
+export const GRAPH_SAMPLE_RATE = 48000;
 const PINK_NOISE_SECONDS = 10;
 const ANALYSER_FFT_SIZE = 8192;
 const METER_FFT_SIZE = 2048;
@@ -84,11 +91,12 @@ export class AudioEngine {
   private sourceSpec: SourceSpec = { kind: 'pink', frequencyHz: 1000 };
   private monitor: MonitorPath = 'a';
   private outputDb = DEFAULT_OUTPUT_DB;
+  private levelMatchDb = 0;
   private readonly createContext: ContextFactory;
   private readonly loadArrayBuffer: ArrayBufferLoader;
 
   constructor(dependencies: EngineDependencies = {}) {
-    this.createContext = dependencies.createContext ?? (() => new AudioContext({ latencyHint: 'interactive' }));
+    this.createContext = dependencies.createContext ?? createAudioContext;
     this.loadArrayBuffer = dependencies.loadArrayBuffer ?? fetchArrayBuffer;
   }
 
@@ -130,6 +138,7 @@ export class AudioEngine {
     if (next.kind === 'clip') {
       if (!next.url) throw new Error('A clip source needs a url.');
       if (this.ctx) await this.loadClip(this.ctx, next.url);
+      this.forgetClipsExcept(next.url);
     }
     this.sourceSpec = next;
     if (this.voice) {
@@ -205,8 +214,22 @@ export class AudioEngine {
   setMonitor(path: MonitorPath): void {
     this.monitor = path;
     if (!this.ctx) return;
-    this.glide(this.gainA.gain, path === 'a' ? 1 : 0);
-    this.glide(this.gainB.gain, path === 'b' ? 1 : 0);
+    this.glide(this.gainA.gain, this.pathGain('a'));
+    this.glide(this.gainB.gain, this.pathGain('b'));
+  }
+
+  /**
+   * Gain of path B in dB so that A and B are equally loud (ADR-0008), computed per question by .NET.
+   * 0 turns matching off. The analysers tap the paths before this gain, so spectra stay unchanged.
+   */
+  setLevelMatch(db: number): void {
+    this.levelMatchDb = clamp(db, -LEVEL_MATCH_DB_LIMIT, LEVEL_MATCH_DB_LIMIT);
+    if (this.ctx) this.glide(this.gainB.gain, this.pathGain('b'));
+  }
+
+  private pathGain(path: MonitorPath): number {
+    if (path !== this.monitor) return 0;
+    return path === 'b' ? dbToGain(this.levelMatchDb) : 1;
   }
 
   /** Master output level in dB, from the listening setup (ADR-0008). */
@@ -244,8 +267,8 @@ export class AudioEngine {
     this.gainA = ctx.createGain();
     this.gainB = ctx.createGain();
     this.master = ctx.createGain();
-    this.gainA.gain.value = this.monitor === 'a' ? 1 : 0;
-    this.gainB.gain.value = this.monitor === 'b' ? 1 : 0;
+    this.gainA.gain.value = this.pathGain('a');
+    this.gainB.gain.value = this.pathGain('b');
     this.master.gain.value = dbToGain(this.outputDb);
 
     this.analysers = {
@@ -385,6 +408,18 @@ export class AudioEngine {
     return load;
   }
 
+  /**
+   * Decoded audio is large (a stereo minute at 48 kHz is about 23 MB), so only the clip in use is
+   * kept. A voice still fading out holds its own reference to its buffer.
+   */
+  private forgetClipsExcept(url: string): void {
+    for (const key of [...this.clipLoads.keys()]) {
+      if (key === url) continue;
+      this.clipLoads.delete(key);
+      this.clips.delete(key);
+    }
+  }
+
   private loadedClip(url: string): AudioBuffer {
     const buffer = this.clips.get(url);
     if (!buffer) throw new Error(`Clip ${url} is not loaded yet.`);
@@ -394,6 +429,16 @@ export class AudioEngine {
   private requireContext(): AudioContext {
     if (!this.ctx) throw new Error('Audio is not started. Call start() from a user gesture first.');
     return this.ctx;
+  }
+}
+
+/** At {@link GRAPH_SAMPLE_RATE}; a browser that refuses a fixed rate gets the device rate instead. */
+function createAudioContext(): AudioContext {
+  try {
+    return new AudioContext({ latencyHint: 'interactive', sampleRate: GRAPH_SAMPLE_RATE });
+  } catch (error) {
+    console.warn(`Headroom: no AudioContext at ${GRAPH_SAMPLE_RATE} Hz, using the device rate.`, error);
+    return new AudioContext({ latencyHint: 'interactive' });
   }
 }
 

@@ -1,7 +1,7 @@
 import type { AudioEngine } from '../engine';
 import { bandLevels, layoutBands, type BandLayout } from '../rta';
 import { clamp, clampBand, describeBand, freqToUnit, GAIN_MAX_DB, ISO_CENTRES, Q_MAX, Q_MIN, unitToFreq } from '../scales';
-import type { PlotOptions, ProcessorSpec } from '../types';
+import type { MarkerTone, PlotMarker, PlotOptions, ProcessorSpec } from '../types';
 import { ensureWidgetStyles } from './styles';
 import { bandColour, readTheme, watchTheme, withAlpha, type Theme } from './theme';
 import { throttle } from './throttle';
@@ -36,6 +36,7 @@ export class AnalyzerPlot {
   private readonly g: CanvasRenderingContext2D;
   private readonly freqRow: HTMLDivElement;
   private readonly dbLabels: HTMLSpanElement[] = [];
+  private markerLabels: HTMLSpanElement[] = [];
   private nodes: HTMLButtonElement[] = [];
   private bands: ProcessorSpec[];
   private selected: number;
@@ -95,10 +96,14 @@ export class AnalyzerPlot {
 
     this.buildDbLabels();
     this.buildNodes();
+    this.buildMarkers();
     if (this.options.editable) this.engine.setChain(this.bands);
     this.area.addEventListener('wheel', this.onWheel, { passive: false });
 
-    this.stopWatchingTheme = watchTheme(() => (this.theme = readTheme(this.host)));
+    this.stopWatchingTheme = watchTheme(() => {
+      this.theme = readTheme(this.host);
+      this.buildMarkers();
+    });
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.area);
     this.resize();
@@ -127,6 +132,7 @@ export class AnalyzerPlot {
       this.buildDbLabels();
       this.buildNodes();
     }
+    this.buildMarkers();
     if (relayout) this.resize();
   }
 
@@ -170,6 +176,7 @@ export class AnalyzerPlot {
     this.bandCurve = new Float32Array(count);
     this.positionNodes();
     this.positionDbLabels();
+    this.positionMarkers();
   }
 
   private buildDbLabels(): void {
@@ -188,6 +195,36 @@ export class AnalyzerPlot {
 
   private positionDbLabels(): void {
     for (const label of this.dbLabels) label.style.top = `${this.eqY(Number(label.dataset['db']))}px`;
+  }
+
+  /** Marker labels are DOM (crisp text); their lines are drawn on the canvas. */
+  private buildMarkers(): void {
+    this.markerLabels.forEach((label) => label.remove());
+    this.markerLabels = (this.options.markers ?? []).map((marker) => {
+      const label = append(this.area, 'span', 'hr-plot__marker');
+      label.textContent = marker.label;
+      label.setAttribute('aria-hidden', 'true');
+      label.style.color = this.toneColour(marker.tone);
+      return label;
+    });
+    this.positionMarkers();
+  }
+
+  /** Labels sit at the top, one row per marker so neighbours never overlap, kept inside the plot. */
+  private positionMarkers(): void {
+    const markers = this.options.markers ?? [];
+    this.markerLabels.forEach((label, i) => {
+      const marker = markers[i];
+      if (!marker) return;
+      const half = label.offsetWidth / 2;
+      const x = freqToUnit(marker.frequencyHz) * this.width;
+      label.style.left = `${clamp(x, half + 4, Math.max(half + 4, this.width - half - 4))}px`;
+      label.style.top = `${8 + i * 28}px`;
+    });
+  }
+
+  private toneColour(tone: MarkerTone): string {
+    return tone === 'good' ? this.theme.good : tone === 'near' ? this.theme.near : tone === 'bad' ? this.theme.bad : this.theme.text;
   }
 
   private buildNodes(): void {
@@ -352,6 +389,7 @@ export class AnalyzerPlot {
       this.strokeCurve(this.curve, this.theme.text, 2.5, []);
     }
 
+    this.drawMarkers(this.options.markers ?? []);
     this.frame = requestAnimationFrame(this.draw);
   };
 
@@ -460,6 +498,21 @@ export class AnalyzerPlot {
 
       this.strokeCurve(this.bandCurve, withAlpha(colour, selected ? 1 : 0.75), selected ? 1.75 : 1.25, []);
     }
+  }
+
+  private drawMarkers(markers: PlotMarker[]): void {
+    const g = this.g;
+    for (const marker of markers) {
+      const x = Math.round(freqToUnit(marker.frequencyHz) * this.width) + 0.5;
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x, this.height);
+      g.setLineDash(marker.dashed ? [6, 5] : []);
+      g.strokeStyle = this.toneColour(marker.tone);
+      g.lineWidth = 2;
+      g.stroke();
+    }
+    g.setLineDash([]);
   }
 
   private strokeCurve(values: Float32Array, colour: string, width: number, dash: number[]): void {

@@ -21,8 +21,12 @@ public sealed class FakeAudioEngine : IAudioEngine
 
     public ValueTask StartAsync() => Record("start");
 
-    public ValueTask SetSourceAsync(SourceSpec source) =>
-        Record(source.Kind == SourceKind.Sine ? $"source:Sine:{Num(source.FrequencyHz)}" : $"source:{source.Kind}");
+    public ValueTask SetSourceAsync(SourceSpec source) => Record(source.Kind switch
+    {
+        SourceKind.Sine => $"source:Sine:{Num(source.FrequencyHz)}",
+        SourceKind.Clip => $"source:Clip:{source.Url}:{Num(source.GainDb)}",
+        _ => $"source:{source.Kind}",
+    });
 
     public ValueTask SetToneFrequencyAsync(double frequencyHz) => Record($"tone:{Num(frequencyHz)}");
 
@@ -35,6 +39,14 @@ public sealed class FakeAudioEngine : IAudioEngine
     public ValueTask SetMonitorAsync(MonitorPath path) => Record($"monitor:{path}");
 
     public ValueTask SetOutputLevelAsync(double levelDb) => Record($"output:{Num(levelDb)}");
+
+    public double LevelMatchDb { get; private set; }
+
+    public ValueTask SetLevelMatchAsync(double pathBGainDb)
+    {
+        LevelMatchDb = pathBGainDb;
+        return Record($"match:{Num(Math.Round(pathBGainDb, 2))}");
+    }
 
     public async ValueTask PlayAsync()
     {

@@ -25,6 +25,18 @@ export interface SourceSpec {
 
 export type MonitorPath = 'a' | 'b';
 
+/** Colour of a marker, from the feedback tokens. */
+export type MarkerTone = 'good' | 'near' | 'bad' | 'text';
+
+/** A labelled vertical line at one frequency, e.g. "Answer · 2 kHz" on a result. */
+export interface PlotMarker {
+  frequencyHz: number;
+  label: string;
+  tone: MarkerTone;
+  /** Dashed line, e.g. for the user's answer next to the solid correct one. */
+  dashed?: boolean;
+}
+
 /** Display and interaction options for the analyzer plot (ADR-0010). */
 export interface PlotOptions {
   /** Band nodes can be dragged; the plot then owns the chain of path B. */
@@ -37,6 +49,8 @@ export interface PlotOptions {
   peakHold: boolean;
   /** Each band's own curve as a coloured area, under the summed curve. */
   showBands?: boolean;
+  /** Labelled frequency lines drawn over everything else. */
+  markers?: PlotMarker[] | null;
 }
 
 export type LimiterKind = 'brick-wall' | 'fallback';

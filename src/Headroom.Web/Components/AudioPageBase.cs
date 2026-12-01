@@ -45,6 +45,8 @@ public abstract class AudioPageBase : ComponentBase, IAsyncDisposable
         await RunAsync(async () =>
         {
             await Engine.SetOutputLevelAsync(Listening.OutputLevelDb);
+            // The engine is shared: level matching from an exercise must not carry over to other pages.
+            await Engine.SetLevelMatchAsync(0);
             await ConfigureEngineAsync();
             Ready = true;
         });
@@ -68,6 +70,9 @@ public abstract class AudioPageBase : ComponentBase, IAsyncDisposable
     protected Task PlayAsync() => RunAsync(PlayCoreAsync);
 
     protected Task StopAsync() => RunAsync(StopCoreAsync);
+
+    /// <summary>Stops playback from inside a command already running through <see cref="RunAsync"/> (queuing it would wait for itself).</summary>
+    protected Task StopNowAsync() => StopCoreAsync();
 
     private async Task PlayCoreAsync()
     {
