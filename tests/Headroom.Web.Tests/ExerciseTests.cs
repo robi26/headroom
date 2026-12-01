@@ -273,7 +273,7 @@ public class ExerciseTests : WebTestContext
         Assert.Equal(first.FrequencyHz, Engine.Plot.Options.Markers![0].FrequencyHz);
         Assert.Equal(first.FrequencyHz, Assert.Single(Progress.Results).FrequencyHz);
         cut.Find("#next").Click();
-        Assert.Contains("Question 2 of 10", cut.Markup, StringComparison.Ordinal);
+        cut.WaitForAssertion(() => Assert.Contains("Question 2 of 10", cut.Markup, StringComparison.Ordinal));
     }
 
     [Fact]

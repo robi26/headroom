@@ -33,6 +33,13 @@
     </section>
 }
 
+@if (!_loaded)
+{
+    @* The cards start on the level and track of the last session, so they wait for those to load. *@
+    <p class="muted" role="status">Loading your sessions…</p>
+}
+else
+{
 <section class="group" aria-labelledby="console-title">
     <h2 id="console-title">At the console</h2>
     <p class="muted">What you do at front of house: pull feedback, set high-pass filters, fix a sound with the channel EQ. On pink noise or on your own tracks.</p>
@@ -62,6 +69,7 @@
         }
     </div>
 </section>
+}
 
 @if (_recent is { Count: > 0 })
 {
@@ -92,6 +100,9 @@
     private IReadOnlyList<SessionRecord>? _recent;
     private IReadOnlyList<TrackInfo> _tracks = [];
 
+    /// <summary>Recent sessions and tracks are read; the cards can show their starting choices.</summary>
+    private bool _loaded;
+
     protected override async Task OnInitializedAsync()
     {
         await Listening.LoadAsync();
@@ -104,6 +115,8 @@
         {
             _tracks = [];
         }
+
+        _loaded = true;
     }
 
     private static IReadOnlyList<ExerciseCard.Choice> Choices(IEnumerable<(int Number, string Summary)> levels) =>

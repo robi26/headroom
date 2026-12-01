@@ -180,7 +180,7 @@ else
                     <p>Play the ring again and compare it with a tone you know, for example the @AudioFormat.Hz(NearestBand(question.FrequencyHz)) band in the tone generator. Engineers learn the typical ringing frequencies of their wedges and rooms by ear.</p>
                 </section>
                 <div class="next">
-                    <button type="button" id="next" class="btn primary wide tall" disabled="@_checking" @onclick="NextAsync">
+                    <button type="button" id="next" class="btn primary wide tall" disabled="@(_checking || _advancing)" @onclick="NextAsync">
                         @(_session.CurrentIndex + 1 < _session.QuestionCount ? "Next ring" : "See your results")
                     </button>
                     <span class="muted small">or press <kbd>Enter</kbd></span>
@@ -223,6 +223,7 @@ else
     private SourceSpec _source = SourceSpec.PinkNoise;
     private bool _trackMissing;
     private bool _checking;
+    private bool _advancing;
     private ElementReference _verdictHeading;
     private bool _focusVerdict;
     private Replay _replay;
@@ -333,64 +334,88 @@ else
 
     // ------------------------------------------------------------ playback and the ring
 
-    /// <summary>Play also sets off the ring of an open question; Stop silences both.</summary>
-    private async Task TogglePlaybackAsync()
+    /// <summary>
+    /// Play also sets off the ring of an open question; Stop silences both. Decided inside the command
+    /// queue, so two quick clicks play and stop in order instead of both playing.
+    /// </summary>
+    private Task TogglePlaybackAsync() => RunAsync(async () =>
     {
         if (Playing)
         {
             CancelTimeout();
             _ringOnset = null;
             _replay = Replay.None;
-            await StopAsync();
+            await StopNowAsync();
             return;
         }
 
-        await PlayAsync();
-        if (Playing && _session is { IsFinished: false, IsCurrentAnswered: false })
-        {
-            await StartRingAsync();
-        }
-    }
+        await PlayNowAsync();
+        await StartRingCoreAsync();
+    });
 
-    private Task StartRingAsync() => RunAsync(async () =>
+    private Task StartRingAsync() => RunAsync(StartRingCoreAsync);
+
+    /// <summary>Starts the ring of the open question, if playback runs. Call from inside the command queue.</summary>
+    private async Task StartRingCoreAsync()
     {
-        if (_session is not { IsFinished: false, IsCurrentAnswered: false } session)
+        if (!Playing || _session is not { IsFinished: false, IsCurrentAnswered: false } session)
         {
             return;
         }
 
         var question = session.Current;
         var level = session.Level;
+        var delay = TimeSpan.FromSeconds(question.DelaySeconds);
         await Engine.StartRingAsync(new RingSpec(question.FrequencyHz, question.DelaySeconds, level.StartDb, level.GrowDbPerSecond, RingOutLevel.MaxDb));
-        _ringOnset = Time.GetUtcNow() + TimeSpan.FromSeconds(question.DelaySeconds);
+        _ringOnset = Time.GetUtcNow() + delay;
         _ringStarted = true;
-        WatchTimeout(question.Index, TimeSpan.FromSeconds(question.DelaySeconds) + RingOutLevel.Timeout);
-    });
+        WatchRing(question.Index, delay);
+    }
 
-    /// <summary>A ring nobody pulls ends the question as missed.</summary>
-    private void WatchTimeout(int questionIndex, TimeSpan after)
+    /// <summary>
+    /// When the ring starts, a notch that already sits on it pulls it (pull detection otherwise only
+    /// runs when the notch moves). A ring nobody pulls ends the question as missed after the timeout.
+    /// </summary>
+    private void WatchRing(int questionIndex, TimeSpan untilOnset)
     {
         CancelTimeout();
         var cts = new CancellationTokenSource();
         _timeout = cts;
+        var token = cts.Token;
         _ = InvokeAsync(async () =>
         {
             try
             {
-                await Task.Delay(after, Time, cts.Token);
+                await Task.Delay(untilOnset, Time, token);
+                if (!IsOpen(questionIndex))
+                {
+                    return;
+                }
+
+                await CheckPullAsync();
+                StateHasChanged();
+                if (!IsOpen(questionIndex))
+                {
+                    return;
+                }
+
+                await Task.Delay(RingOutLevel.Timeout, Time, token);
             }
             catch (OperationCanceledException)
             {
                 return;
             }
 
-            if (_session is { IsFinished: false, IsCurrentAnswered: false } s && s.CurrentIndex == questionIndex)
+            if (IsOpen(questionIndex))
             {
                 await EndQuestionAsync(seconds: null);
                 StateHasChanged();
             }
         });
     }
+
+    private bool IsOpen(int questionIndex) =>
+        _session is { IsFinished: false, IsCurrentAnswered: false } s && s.CurrentIndex == questionIndex;
 
     private void CancelTimeout()
     {
@@ -507,24 +532,30 @@ else
 
     private async Task NextAsync()
     {
-        if (_checking || _session is not { IsCurrentAnswered: true })
+        // _advancing is set before the first await, so a second click or Enter can't advance twice.
+        if (_checking || _advancing || _session is not { IsCurrentAnswered: true })
         {
             return;
         }
 
-        await RunAsync(async () => await Engine.StopRingAsync());
-        if (Training.Next())
+        _advancing = true;
+        try
         {
-            LoadQuestion();
-            await RunAsync(async () => await Engine.SetChainAsync([_notch]));
-            if (Playing)
+            await RunAsync(async () => await Engine.StopRingAsync());
+            if (Training.Next())
             {
+                LoadQuestion();
+                await RunAsync(async () => await Engine.SetChainAsync([_notch]));
                 await StartRingAsync();
             }
+            else
+            {
+                await StopAsync();
+            }
         }
-        else
+        finally
         {
-            await StopAsync();
+            _advancing = false;
         }
     }
 

@@ -127,4 +127,22 @@ public class TrainTests : WebTestContext
         Assert.Null(Training.ActiveRingOut);
         Assert.EndsWith("/train/high-pass", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task The_cards_wait_for_the_last_session_so_they_start_on_its_level_and_track()
+    {
+        GivenListeningSetup();
+        var song = Fakes.FakeTrackLibrary.Track("Song");
+        Tracks.Tracks.Add(song);
+        await Training.StartRingOutAsync(RingOutCatalog.Level(3), song);
+        Training.End();
+        Tracks.ListGate = new TaskCompletionSource();
+
+        var cut = Render<Train>();
+        Assert.Contains("Loading your sessions", cut.Markup, StringComparison.Ordinal);
+        Tracks.ListGate.SetResult();
+
+        cut.WaitForAssertion(() => Assert.Contains("Start level 3", cut.Find("#start-ring-out").TextContent, StringComparison.Ordinal));
+        Assert.Equal(song.Id.ToString(), cut.Find("#ring-out-source").GetAttribute("value"));
+    }
 }

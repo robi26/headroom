@@ -29,6 +29,13 @@ public class RingOutTrainingTests : WebTestContext
     private Task MoveNotchAsync(IRenderedComponent<RingOutTraining> cut, double hz) =>
         cut.InvokeAsync(() => Plot.Listener!.OnBandChangedAsync(0, NotchAt(hz), final: false));
 
+    /// <summary>Presses Play and waits until the ring is on its way (the toggle runs in the command queue).</summary>
+    private void StartPlayback(IRenderedComponent<RingOutTraining> cut)
+    {
+        cut.Find("#exercise-play").Click();
+        cut.WaitForAssertion(() => Assert.NotNull(Engine.Ring), TimeSpan.FromSeconds(5));
+    }
+
     /// <summary>
     /// Clicks Next once it is enabled, like a person: the answer may still be being stored for a moment
     /// (on a busy machine the end of a question can finish after the event returns).
@@ -57,11 +64,11 @@ public class RingOutTrainingTests : WebTestContext
         var session = await GivenSessionAsync(2);
         var cut = Render<RingOutTraining>();
 
-        cut.Find("#exercise-play").Click();
+        StartPlayback(cut);
 
         var q = session.Current;
         Assert.Equal(new RingSpec(q.FrequencyHz, q.DelaySeconds, -42, 1.5, RingOutLevel.MaxDb), Engine.Ring);
-        Assert.Contains("Listen for the ring", cut.Markup, StringComparison.Ordinal);
+        cut.WaitForAssertion(() => Assert.Contains("Listen for the ring", cut.Markup, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -70,7 +77,7 @@ public class RingOutTrainingTests : WebTestContext
         var session = await GivenSessionAsync();
         var cut = Render<RingOutTraining>();
         var ring = session.Current.FrequencyHz;
-        cut.Find("#exercise-play").Click();
+        StartPlayback(cut);
 
         _clock.Advance(session.Current.DelaySeconds + 3);
         await MoveNotchAsync(cut, ring * 1.5);
@@ -90,7 +97,7 @@ public class RingOutTrainingTests : WebTestContext
     {
         var session = await GivenSessionAsync();
         var cut = Render<RingOutTraining>();
-        cut.Find("#exercise-play").Click();
+        StartPlayback(cut);
 
         _clock.Advance(session.Current.DelaySeconds / 2);
         await MoveNotchAsync(cut, session.Current.FrequencyHz);
@@ -103,7 +110,7 @@ public class RingOutTrainingTests : WebTestContext
     {
         var session = await GivenSessionAsync();
         var cut = Render<RingOutTraining>();
-        cut.Find("#exercise-play").Click();
+        StartPlayback(cut);
         _clock.Advance(session.Current.DelaySeconds + 9);
         await MoveNotchAsync(cut, session.Current.FrequencyHz);
         Assert.Equal(7, session.ScoreAt(0)!.Points);
@@ -121,7 +128,7 @@ public class RingOutTrainingTests : WebTestContext
     {
         var session = await GivenSessionAsync();
         var cut = Render<RingOutTraining>();
-        cut.Find("#exercise-play").Click();
+        StartPlayback(cut);
         _clock.Advance(session.Current.DelaySeconds + 1);
         await MoveNotchAsync(cut, session.Current.FrequencyHz);
 
@@ -141,13 +148,13 @@ public class RingOutTrainingTests : WebTestContext
     {
         var session = await GivenSessionAsync();
         var cut = Render<RingOutTraining>();
-        cut.Find("#exercise-play").Click();
-        _clock.Advance(session.Current.DelaySeconds + 2);
+        StartPlayback(cut);
+        await cut.InvokeAsync(() => _clock.Advance(session.Current.DelaySeconds + 2));
         var position = (int)Math.Round(Core.Frequencies.LogScale.AudibleFrequencies.ToUnit(session.Current.FrequencyHz) * 1000);
 
         cut.Find("#notch-freq").Input(position.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-        Assert.StartsWith("Pulled", cut.Find("#verdict-title").TextContent, StringComparison.Ordinal);
+        cut.WaitForAssertion(() => Assert.StartsWith("Pulled", cut.Find("#verdict-title").TextContent, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -155,7 +162,7 @@ public class RingOutTrainingTests : WebTestContext
     {
         var session = await GivenSessionAsync();
         var cut = Render<RingOutTraining>();
-        cut.Find("#exercise-play").Click();
+        StartPlayback(cut);
 
         for (var i = 0; i < session.QuestionCount; i++)
         {
@@ -183,5 +190,71 @@ public class RingOutTrainingTests : WebTestContext
 
         Assert.Equal([session.Current.NotchStart], Plot.InitialBands);
         Tracks.UrlGate.SetResult();
+    }
+
+    [Fact]
+    public async Task A_notch_already_on_the_ring_pulls_it_as_soon_as_it_starts()
+    {
+        var session = await GivenSessionAsync();
+        var cut = Render<RingOutTraining>();
+        StartPlayback(cut);
+        await MoveNotchAsync(cut, session.Current.FrequencyHz);
+        Assert.Empty(cut.FindAll("#verdict-title"));
+
+        await cut.InvokeAsync(() => _clock.Advance(session.Current.DelaySeconds));
+
+        cut.WaitForAssertion(() => Assert.Equal("Pulled in 0.0 s", cut.Find("#verdict-title").TextContent));
+    }
+
+    [Fact]
+    public async Task A_ring_nobody_pulls_is_missed_after_the_timeout()
+    {
+        var session = await GivenSessionAsync();
+        var cut = Render<RingOutTraining>();
+        StartPlayback(cut);
+
+        await cut.InvokeAsync(() => _clock.Advance(session.Current.DelaySeconds + RingOutLevel.Timeout.TotalSeconds - 1));
+        Assert.Empty(cut.FindAll("#verdict-title"));
+        await cut.InvokeAsync(() => _clock.Advance(1));
+
+        cut.WaitForAssertion(() => Assert.Equal("Missed", cut.Find("#verdict-title").TextContent));
+        Assert.Null(Engine.Ring);
+    }
+
+    [Fact]
+    public async Task Two_quick_clicks_on_play_play_and_stop_in_order()
+    {
+        var session = await GivenSessionAsync();
+        var cut = Render<RingOutTraining>();
+        Engine.PlayGate = new TaskCompletionSource();
+
+        cut.Find("#exercise-play").Click();
+        cut.Find("#exercise-play").Click();
+        Engine.PlayGate.SetResult();
+
+        cut.WaitForAssertion(() => Assert.Equal("Play", cut.Find("#exercise-play").GetAttribute("aria-label")));
+        Assert.Null(Engine.Ring);
+        Assert.Equal(["play", $"ring:{session.Current.FrequencyHz}", "stop"], Engine.Calls.SkipWhile(c => c != "play"));
+    }
+
+    [Fact]
+    public async Task Next_twice_in_a_row_moves_on_only_once()
+    {
+        var session = await GivenSessionAsync();
+        var cut = Render<RingOutTraining>();
+        StartPlayback(cut);
+        _clock.Advance(session.Current.DelaySeconds + 1);
+        await MoveNotchAsync(cut, session.Current.FrequencyHz);
+        var shortcuts = cut.FindComponent<Components.KeyboardShortcuts>().Instance;
+        cut.WaitForState(() => cut.FindAll("#next:not([disabled])").Count == 1);
+        Engine.StopRingGate = new TaskCompletionSource();
+
+        var first = cut.InvokeAsync(() => shortcuts.OnShortcut("Enter"));
+        var second = cut.InvokeAsync(() => shortcuts.OnShortcut("Enter"));
+        Engine.StopRingGate.SetResult();
+        await Task.WhenAll(first, second);
+
+        cut.WaitForAssertion(() => Assert.Equal(1, session.CurrentIndex));
+        Assert.Contains("Ring 2 of 5", cut.Markup, StringComparison.Ordinal);
     }
 }

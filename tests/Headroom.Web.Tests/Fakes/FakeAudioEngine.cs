@@ -51,10 +51,18 @@ public sealed class FakeAudioEngine : IAudioEngine
         return Record($"ring:{Num(ring.FrequencyHz)}");
     }
 
-    public ValueTask StopRingAsync()
+    /// <summary>When set, StopRingAsync waits for it, simulating a slow interop call.</summary>
+    public TaskCompletionSource? StopRingGate { get; set; }
+
+    public async ValueTask StopRingAsync()
     {
+        if (StopRingGate is not null)
+        {
+            await StopRingGate.Task;
+        }
+
         Ring = null;
-        return Record("ring-stop");
+        await Record("ring-stop");
     }
 
     public ValueTask SetLevelMatchAsync(double pathBGainDb)
@@ -73,7 +81,12 @@ public sealed class FakeAudioEngine : IAudioEngine
         await Record("play");
     }
 
-    public ValueTask StopAsync() => Record("stop");
+    /// <summary>Like the real engine, stopping playback also silences the ring.</summary>
+    public ValueTask StopAsync()
+    {
+        Ring = null;
+        return Record("stop");
+    }
 
     public ValueTask<EngineStatus> GetStatusAsync()
     {
