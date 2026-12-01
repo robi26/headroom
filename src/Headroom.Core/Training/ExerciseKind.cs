@@ -11,6 +11,9 @@ public enum ExerciseKind
 
     /// <summary>One band is boosted or cut on pink noise; name the band (and the direction).</summary>
     [JsonStringEnumMemberName("eq-band")] EqBandId,
+
+    /// <summary>A hidden EQ changes the sound; set an EQ that undoes it.</summary>
+    [JsonStringEnumMemberName("eq-correction")] EqCorrection,
 }
 
 /// <summary>Whether an EQ band was boosted or cut.</summary>

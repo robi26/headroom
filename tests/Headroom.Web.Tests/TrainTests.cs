@@ -19,7 +19,8 @@ public class TrainTests : WebTestContext
 
         Assert.Contains("Frequency recognition", cut.Markup, StringComparison.Ordinal);
         Assert.Contains("EQ boost/cut ID", cut.Markup, StringComparison.Ordinal);
-        Assert.Equal(ExerciseCatalog.FrequencyLevels.Count + ExerciseCatalog.EqLevels.Count, cut.FindAll(".level").Count);
+        Assert.Equal(ExerciseCatalog.FrequencyLevels.Count + ExerciseCatalog.EqLevels.Count + CorrectionCatalog.Levels.Count, cut.FindAll(".level").Count);
+        Assert.Contains("EQ correction", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Set your listening level first", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -74,5 +75,36 @@ public class TrainTests : WebTestContext
 
         Assert.True(cut.Find("#start-eq-band").HasAttribute("disabled"));
         Assert.Contains("Set your listening level first", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Eq_correction_starts_on_the_chosen_track_and_level()
+    {
+        GivenListeningSetup();
+        var song = Fakes.FakeTrackLibrary.Track("Song");
+        Tracks.Tracks.Add(song);
+        var cut = Render<Train>();
+
+        cut.FindAll(".level").Single(b => b.TextContent.Contains("2 bells", StringComparison.Ordinal)).Click();
+        cut.Find("#correction-source").Change(song.Id.ToString());
+        cut.Find("#start-eq-correction").Click();
+
+        Assert.Equal(4, Training.ActiveCorrection!.Level.Number);
+        Assert.Same(song, Training.CorrectionTrack);
+        Assert.Equal((125.0, 8000.0), (Training.ActiveCorrection.LowHz, Training.ActiveCorrection.HighHz));
+        Assert.Equal(song.Id, Assert.Single(Progress.Sessions).TrackId);
+        Assert.EndsWith("/train/eq-correction", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_eq_correction_session_in_progress_can_be_continued()
+    {
+        GivenListeningSetup();
+        await Training.StartCorrectionAsync(CorrectionCatalog.Level(2), track: null);
+
+        var cut = Render<Train>();
+
+        Assert.Equal("train/eq-correction", cut.Find("#resume").GetAttribute("href"));
+        Assert.Contains("EQ correction · level 2 · 0 of 5", cut.Find(".resume").TextContent, StringComparison.Ordinal);
     }
 }

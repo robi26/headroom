@@ -172,6 +172,26 @@ describe('AudioEngine graph and controls', () => {
     expect(Array.from(out).map((v) => Math.round(v * 10) / 10)).toEqual([4, 4, 4]);
   });
 
+  it('computes the response of bands outside the chain without touching the chain', async () => {
+    await engine.prepare();
+    engine.setChain([{ kind: 'peaking', frequencyHz: 1000, gainDb: -3, q: 1 }]);
+    const out = new Float32Array(2);
+
+    const ok = engine.getSpecResponse(
+      [
+        { kind: 'peaking', frequencyHz: 500, gainDb: 6, q: 1 },
+        { kind: 'lowshelf', frequencyHz: 100, gainDb: 2, q: 0.7 },
+      ],
+      new Float32Array([100, 1000]),
+      out,
+    );
+
+    expect(ok).toBe(true);
+    expect(Array.from(out).map((v) => Math.round(v * 10) / 10)).toEqual([8, 8]);
+    expect(engine.getChain()).toEqual([{ kind: 'peaking', frequencyHz: 1000, gainDb: -3, q: 1 }]);
+    expect(ctx.biquads.filter((b) => b.connections.length > 0)).toHaveLength(1);
+  });
+
   it('glides the output level and clamps it', async () => {
     await engine.start();
     engine.setOutputLevel(-12);

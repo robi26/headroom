@@ -17,6 +17,10 @@ public enum MarkerTone
 public sealed record PlotMarker(double FrequencyHz, string Label, MarkerTone Tone, bool Dashed = false);
 
 /// <summary>Display options of the analyzer plot. Mirrors PlotOptions in src/audio-engine/src/types.ts.</summary>
+/// <param name="Prefix">Hidden bands at the start of path B's chain (EQ correction); never drawn unless <paramref name="ShowPrefix"/>.</param>
+/// <param name="ShowPrefix">Draw the prefix's curve and what is left after the user's bands.</param>
+/// <param name="LockGain">Dragging and arrow keys keep each band's gain.</param>
+/// <param name="LockQ">Wheel and Page Up/Down keep each band's Q.</param>
 public sealed record PlotOptions(
     bool Editable,
     bool ShowCurve,
@@ -25,7 +29,11 @@ public sealed record PlotOptions(
     double SmoothingOctaves = 1.0 / 6,
     bool PeakHold = false,
     bool ShowBands = true,
-    IReadOnlyList<PlotMarker>? Markers = null)
+    IReadOnlyList<PlotMarker>? Markers = null,
+    IReadOnlyList<ProcessorSpec>? Prefix = null,
+    bool ShowPrefix = false,
+    bool LockGain = false,
+    bool LockQ = false)
 {
     /// <summary>EQ playground: both spectra, each band's curve, the summed curve and draggable band nodes.</summary>
     public static PlotOptions Equaliser { get; } = new(Editable: true, ShowCurve: true, ShowA: true, ShowB: true);

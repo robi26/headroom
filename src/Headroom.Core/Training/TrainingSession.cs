@@ -6,7 +6,7 @@ namespace Headroom.Core.Training;
 /// A run of questions at one level (ADR-0007). All questions are drawn up front from the seed, so
 /// the same seed, level and answer bands always give the same session.
 /// </summary>
-public sealed class TrainingSession
+public sealed class TrainingSession : ISessionProgress
 {
     public const int DefaultQuestionCount = 10;
 
@@ -24,6 +24,12 @@ public sealed class TrainingSession
     }
 
     public ExerciseLevel Level { get; }
+
+    public ExerciseKind Kind => Level.Kind;
+
+    public int LevelNumber => Level.Number;
+
+    public int QuestionCount => Questions.Count;
 
     /// <summary>The level's bands that the playback device can reproduce; the answer options.</summary>
     public IReadOnlyList<OctaveBand> AnswerBands { get; }

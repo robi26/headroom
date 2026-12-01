@@ -11,6 +11,9 @@ public interface IProgressStore
     /// <summary>Adds one answered question. Results are append-only.</summary>
     Task AddResultAsync(ResultRecord result);
 
+    /// <summary>Adds one answered EQ correction question.</summary>
+    Task AddCorrectionResultAsync(CorrectionResultRecord result);
+
     /// <summary>The newest sessions first.</summary>
     Task<IReadOnlyList<SessionRecord>> GetRecentSessionsAsync(int limit);
 

@@ -1,7 +1,7 @@
 # 0008. Listening safety and loudness matching
 
 - Status: Accepted
-- Amended by: [0011](0011-analyzer-and-engine-refinements.md)
+- Amended by: [0011](0011-analyzer-and-engine-refinements.md), [0012](0012-eq-correction-exercise.md)
 - Date: 2026-11-29
 
 ## Context

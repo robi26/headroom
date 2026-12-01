@@ -12,6 +12,7 @@ public sealed class FakeProgressStore : IProgressStore
 
     private readonly Dictionary<Guid, string> _sessions = [];
     private readonly List<string> _results = [];
+    private readonly List<string> _correctionResults = [];
 
     /// <summary>When set, adding a result waits for it, simulating a slow IndexedDB write.</summary>
     public TaskCompletionSource? SaveGate { get; set; }
@@ -20,6 +21,9 @@ public sealed class FakeProgressStore : IProgressStore
     public bool Unavailable { get; set; }
 
     public IReadOnlyList<SessionRecord> Sessions => [.. _sessions.Values.Select(json => JsonSerializer.Deserialize<SessionRecord>(json, Web)!)];
+
+    public IReadOnlyList<CorrectionResultRecord> CorrectionResults =>
+        [.. _correctionResults.Select(json => JsonSerializer.Deserialize<CorrectionResultRecord>(json, Web)!)];
 
     public IReadOnlyList<ResultRecord> Results => [.. _results.Select(json => JsonSerializer.Deserialize<ResultRecord>(json, Web)!)];
 
@@ -44,6 +48,17 @@ public sealed class FakeProgressStore : IProgressStore
         }
 
         _results.Add(JsonSerializer.Serialize(result, Web));
+    }
+
+    public async Task AddCorrectionResultAsync(CorrectionResultRecord result)
+    {
+        if (SaveGate is not null)
+        {
+            await SaveGate.Task;
+        }
+
+        ThrowIfUnavailable();
+        _correctionResults.Add(JsonSerializer.Serialize(result, Web));
     }
 
     public Task<IReadOnlyList<SessionRecord>> GetRecentSessionsAsync(int limit)

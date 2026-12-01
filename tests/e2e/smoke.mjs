@@ -299,6 +299,47 @@ try {
   await click('#next');
   check('train: next question', (await waitFor('question 2', async () => ((await text('h1')) ?? '').includes('Question 2') && text('h1'))).includes('Question 2'));
   await click('#exercise-play');
+
+  // 7. EQ correction: only the user's EQ is visible, gain is locked on level 1, the reveal shows both EQs
+  await go('/train');
+  await click('#start-eq-correction');
+  const node = await waitFor('correction node', () => exec("const n = document.querySelector('.hr-plot__node'); return n && n.getAttribute('aria-valuetext');"));
+  check('correction: the plot shows one band of your own', (await exec("return document.querySelectorAll('.hr-plot__node').length")) === 1, node);
+  await click('#exercise-play');
+  await exec("document.querySelector('.hr-plot__node').focus()");
+  await keys('.hr-plot__node', '\uE013\uE014\uE014'); // ArrowUp (locked), ArrowRight x2
+  const moved = await waitFor('node moved', async () => {
+    const t = await exec("return document.querySelector('.hr-plot__node').getAttribute('aria-valuetext')");
+    return t !== node ? t : null;
+  });
+  const gainOf = (t) => t.match(/[+−-]?\d+\.\d dB/)?.[0];
+  check('correction: frequency moves, the locked gain stays', gainOf(moved) === gainOf(node), { before: node, after: moved });
+  await sleep(600);
+  check('correction: the plot draws your EQ while the question is open', (await canvasInk()) > 300, await canvasInk());
+  await screenshot('correction-question');
+  await click('#check');
+  const correctionVerdict = await waitFor('correction verdict', () => text('#verdict-title'));
+  await sleep(1000);
+  check('correction: the result shows the hidden EQ and yours', (await canvasInk()) > 1000, { correctionVerdict, ink: await canvasInk() });
+  const correctionStored = await wd('POST', s('/execute/async'), {
+    args: [],
+    script: `const done = arguments[arguments.length - 1];
+      const open = indexedDB.open('headroom');
+      open.onerror = () => done({ error: String(open.error) });
+      open.onsuccess = () => {
+        const db = open.result;
+        db.transaction('results').objectStore('results').getAll().onsuccess = (e) => {
+          const r = e.target.result.find((x) => x.kind === 'eq-correction');
+          db.close();
+          done(r ? { hidden: r.hidden.length, answer: r.answer.length, remainingDb: r.remainingDb, points: r.points } : null);
+        };
+      };`,
+  });
+  check('correction: the answer with both EQs is stored', correctionStored?.hidden === 1 && correctionStored?.answer === 1, correctionStored);
+  check('correction: no Blazor error', !(await blazorError()));
+  await screenshot('correction-result');
+  await click('#exercise-play');
+
   await go('/train');
   await waitFor('recent sessions', () => text('.recent'));
   await screenshot('train');

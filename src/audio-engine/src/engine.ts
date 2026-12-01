@@ -189,6 +189,27 @@ export class AudioEngine {
     return true;
   }
 
+  /**
+   * Magnitude response in dB of bands that need not be in the chain, from scratch filter nodes that
+   * are never connected. Lets the plot draw an EQ the audio doesn't reveal. False before prepare().
+   */
+  getSpecResponse(specs: readonly ProcessorSpec[], frequencies: Float32Array<ArrayBuffer>, outDb: Float32Array): boolean {
+    const ctx = this.ctx;
+    if (!ctx) return false;
+    outDb.fill(0);
+    const { magnitude, phase } = this.responseBuffers(frequencies.length);
+    specs.forEach((spec, i) => {
+      const node = (this.scratch[i] ??= ctx.createBiquadFilter());
+      node.type = spec.kind;
+      this.applyParams(node, spec, false);
+      node.getFrequencyResponse(frequencies, magnitude, phase);
+      for (let j = 0; j < outDb.length; j++) outDb[j] = (outDb[j] ?? 0) + 20 * Math.log10(magnitude[j] ?? 1);
+    });
+    return true;
+  }
+
+  private readonly scratch: BiquadFilterNode[] = [];
+
   /** Magnitude response of one band in dB. */
   getBandResponse(index: number, frequencies: Float32Array<ArrayBuffer>, outDb: Float32Array): boolean {
     const node = this.chain[index];

@@ -1,0 +1,22 @@
+@using System.Globalization
+
+@* One cell per question: a mark for answered ones, the number of the current one. *@
+<ol class="progress" aria-label="Session progress">
+    @for (var i = 0; i < Verdicts.Count; i++)
+    {
+        var verdict = Verdicts[i];
+        var current = i == Current && verdict is null;
+        <li class="@(verdict is { } v ? VerdictDisplay.CssClass(v) : current ? "current" : "")"
+            aria-label="@($"Question {i + 1}: {(verdict is { } n ? VerdictDisplay.Name(n) : current ? "current" : "not yet answered")}")">
+            <span class="mono" aria-hidden="true">@(verdict is { } m ? VerdictDisplay.Mark(m) : current ? (i + 1).ToString(CultureInfo.InvariantCulture) : "")</span>
+        </li>
+    }
+</ol>
+
+@code {
+    /// <summary>Verdict per question; null while unanswered.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<Verdict?> Verdicts { get; set; } = [];
+
+    /// <summary>Index of the current question.</summary>
+    [Parameter] public int Current { get; set; }
+}

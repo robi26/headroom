@@ -16,6 +16,9 @@ public sealed class FakeTrackLibrary : ITrackLibrary
 
     public static string UrlOf(Guid id) => $"blob:{id}";
 
+    /// <summary>When set, GetUrlAsync waits for it, like reading a large track from IndexedDB.</summary>
+    public TaskCompletionSource? UrlGate { get; set; }
+
     public Task<TrackInfo> ImportAsync(ElementReference fileInput)
     {
         var track = (NextImport ?? throw new TrackImportException("No file was chosen."))();
@@ -25,7 +28,15 @@ public sealed class FakeTrackLibrary : ITrackLibrary
 
     public Task<IReadOnlyList<TrackInfo>> ListAsync() => Task.FromResult<IReadOnlyList<TrackInfo>>([.. Tracks]);
 
-    public Task<string?> GetUrlAsync(Guid id) => Task.FromResult(Tracks.Any(t => t.Id == id) ? UrlOf(id) : null);
+    public async Task<string?> GetUrlAsync(Guid id)
+    {
+        if (UrlGate is not null)
+        {
+            await UrlGate.Task;
+        }
+
+        return Tracks.Any(t => t.Id == id) ? UrlOf(id) : null;
+    }
 
     public Task DeleteAsync(Guid id)
     {
