@@ -226,6 +226,7 @@ else
                     {
                         <SegmentedControl TValue="MonitorPath" Label="@L["Common.Monitor"]" Options="MonitorOptions" Value="_monitor" ValueChanged="SetMonitorAsync" />
                     }
+                    <LevelMeter />
                 </div>
             </div>
             <SpectrumPlot @key="question.Index" Options="_resultOptions" Height="320" />

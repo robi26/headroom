@@ -348,6 +348,8 @@ try {
   await click('#exercise-play');
   await sleep(4000); // the ring starts 1.5-3.5 s after Play
   await exec("document.querySelector('.hr-plot__node').focus()");
+  // Timing budget: the sweep and the cuts below must finish within the ring's 30 s timeout (a few
+  // seconds today), or the cuts would land on an already missed question.
   for (const key of ['\uE012', '\uE014']) { // all the way left, then all the way right (1/24 octave per step)
     for (let i = 0; i < 25; i++) await keys('.hr-plot__node', key.repeat(8));
   }

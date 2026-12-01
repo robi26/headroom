@@ -120,11 +120,15 @@ else
                     <caption class="label">@L["Exercise.Points"]</caption>
                     <tbody>
                         <tr><td>@L["Ring.Time"]</td><td class="num">@(score.Seconds is { } t ? Seconds(t) : "–")</td></tr>
-                        <tr><td>@L["Ring.MissedCutsRow", score.Misses]</td><td class="num">@(score.Misses == 0 ? "0" : $"−{score.Misses * RingOutScore.MissPenalty}")</td></tr>
+                        @if (score.Pulled)
+                        {
+                            @* Only a pulled ring loses points for misses; a missed one scores 0 anyway. *@
+                            <tr><td>@L["Ring.MissedCutsRow", score.Misses]</td><td class="num">@(score.Misses == 0 ? "0" : $"−{score.Misses * RingOutScore.MissPenalty}")</td></tr>
+                        }
                         <tr class="total"><td>@L["Ring.ThisRing"]</td><td class="num">+@score.Points / @score.MaxPoints</td></tr>
                     </tbody>
                 </table>
-                <p class="muted small points-note">@L["Ring.PointsNote", Seconds(RingOutScore.FullPointsSeconds), Seconds(RingOutScore.SecondsPerPoint), RingOutScore.MissPenalty, RingOutLevel.MaxMisses, L.OctaveDistance(level.ToleranceOctaves)]</p>
+                <p class="muted small points-note">@L["Ring.PointsNote", Seconds(RingOutScore.FullPointsSeconds), Seconds(RingOutScore.SecondsPerPoint), RingOutScore.MissPenalty, L.OctaveDistance(level.ToleranceOctaves), RingOutLevel.MaxMisses]</p>
             </section>
         }
 
@@ -177,7 +181,7 @@ else
                 </div>
                 <div class="toolbar cut-row">
                     <button type="button" id="cut" class="btn primary" disabled="@(!Playing || _checking)" @onclick="CutAsync">@L["Ring.Cut", AudioFormat.Hz(_notch.FrequencyHz)]</button>
-                    <span class="@(_cutMessage is null ? "muted" : "near")" role="status" aria-live="polite">@(_cutMessage ?? L["Ring.CutsLeft", _session.CutsLeft].Value)</span>
+                    <span class="@(_cutMessage is null ? "muted" : "near")" role="status" aria-live="polite">@(_cutMessage ?? CutsLeftText(_session.CutsLeft))</span>
                 </div>
                 <p class="hidden-note">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3l18 18"></path><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5.5 0 9 5.5 9.5 7a13 13 0 0 1-2.6 3.6"></path><path d="M6.6 6.6C4.4 8 3 10.4 2.5 12c.5 1.5 4 7 9.5 7a9.6 9.6 0 0 0 5.4-1.6"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
@@ -232,7 +236,7 @@ else
 
     private RingOutSession? _session;
     /// <summary>The notch while choosing: at 0 dB, so moving it does nothing to the ring until it is cut.</summary>
-    private ProcessorSpec _notch = new(FilterKind.Peaking, 1000, 0, 2.87);
+    private ProcessorSpec _notch = RingOutSession.Notch(RingOutCatalog.Levels[0], 1000, 0);
 
     /// <summary>What the last cut did, while the question is open; null before the first cut.</summary>
     private string? _cutMessage;
@@ -500,8 +504,8 @@ else
         if (cut == RingCut.Miss)
         {
             _cutMessage = seconds is null
-                ? L["Ring.TooEarly", session.CutsLeft]
-                : L["Ring.MissedCut", AudioFormat.Hz(hz), session.CutsLeft];
+                ? L["Ring.TooEarly", CutsLeftText(session.CutsLeft)]
+                : L["Ring.MissedCut", AudioFormat.Hz(hz), CutsLeftText(session.CutsLeft)];
             return;
         }
 
@@ -644,6 +648,9 @@ else
 
         return L[octaves > 0 ? "Ring.Above" : "Ring.Below", L.OctaveDistance(octaves)];
     }
+
+    /// <summary>"1 cut left" / "2 cuts left", with the singular in every language.</summary>
+    private string CutsLeftText(int left) => left == 1 ? L["Ring.CutsLeft.One"] : L["Ring.CutsLeft.Other", left];
 
     private static double NearestBand(double hz) => OctaveBands.Iso[OctaveBands.NearestIndex(hz, OctaveBands.Iso)].CenterHz;
 

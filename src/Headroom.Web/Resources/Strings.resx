@@ -838,7 +838,10 @@
   <data name="Ring.Cut" xml:space="preserve">
     <value>Cut at {0}</value>
   </data>
-  <data name="Ring.CutsLeft" xml:space="preserve">
+  <data name="Ring.CutsLeft.One" xml:space="preserve">
+    <value>1 cut left</value>
+  </data>
+  <data name="Ring.CutsLeft.Other" xml:space="preserve">
     <value>{0} cuts left</value>
   </data>
   <data name="Ring.GiveUp" xml:space="preserve">
@@ -857,7 +860,7 @@
     <value>Missed</value>
   </data>
   <data name="Ring.MissedCut" xml:space="preserve">
-    <value>Not {0}: the ring is still there. {1} cuts left.</value>
+    <value>Not {0}: the ring is still there. {1}.</value>
   </data>
   <data name="Ring.MissedCutsRow" xml:space="preserve">
     <value>Missed cuts · {0}</value>
@@ -875,7 +878,7 @@
     <value>Your notch ({0}, Q {1})</value>
   </data>
   <data name="Ring.PointsNote" xml:space="preserve">
-    <value>Full points within {0}, one less every {1} after that, and {2} less for every cut that misses. A cut within {4} of the ring pulls it; after {3} misses the ring counts as missed.</value>
+    <value>Full points within {0}, one less every {1} after that, and {2} less for every missed cut. A cut within {3} of the ring pulls it; after {4} missed cuts the ring counts as missed.</value>
   </data>
   <data name="Ring.PractiseText" xml:space="preserve">
     <value>Play the ring again and compare it with a tone you know, for example the {0} band in the tone generator. Engineers learn the typical ringing frequencies of their wedges and rooms by ear.</value>
@@ -926,7 +929,7 @@
     <value>Time</value>
   </data>
   <data name="Ring.TooEarly" xml:space="preserve">
-    <value>Nothing was ringing yet. {0} cuts left.</value>
+    <value>Nothing was ringing yet. {0}.</value>
   </data>
   <data name="Ring.WhereLeft" xml:space="preserve">
     <value>Where you left it</value>

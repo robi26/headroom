@@ -128,7 +128,7 @@ public sealed record CorrectionResultRecord(
 }
 
 /// <summary>One ring (ADR-0013): where it rang, every cut, and how fast it was pulled.</summary>
-/// <param name="Cuts">Frequencies cut, in order; the last one hit when <paramref name="Pulled"/>.</param>
+/// <param name="Cuts">Frequencies cut, in order; the last one hit when <paramref name="Pulled"/>. Null in records stored before cuts were recorded.</param>
 public sealed record RingOutResultRecord(
     Guid Id,
     Guid SessionId,
@@ -140,7 +140,7 @@ public sealed record RingOutResultRecord(
     bool Pulled,
     double? Seconds,
     double OctavesOff,
-    IReadOnlyList<double> Cuts,
+    IReadOnlyList<double>? Cuts,
     int Points,
     int MaxPoints,
     DateTimeOffset CreatedAt,

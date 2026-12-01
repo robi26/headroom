@@ -158,11 +158,12 @@ public class RingOutTrainingTests : WebTestContext
 
         Cut(cut);
         Cut(cut);
+        cut.WaitForAssertion(() => Assert.Contains("the ring is still there. 1 cut left.", cut.Markup, StringComparison.Ordinal));
         Cut(cut);
 
         cut.WaitForAssertion(() => Assert.Equal("Missed", cut.Find("#verdict-title").TextContent));
         Assert.Null(Engine.Ring);
-        Assert.Equal((false, 0, 3), (Progress.RingOutResults[0].Pulled, Progress.RingOutResults[0].Points, Progress.RingOutResults[0].Cuts.Count));
+        Assert.Equal((false, 0, 3), (Progress.RingOutResults[0].Pulled, Progress.RingOutResults[0].Points, Progress.RingOutResults[0].Cuts!.Count));
     }
 
     [Fact]

@@ -11,7 +11,12 @@ public class ChanceLevelTests
 {
     private const int Sessions = 300;
 
-    /// <summary>What a blind strategy may earn: clearly below what someone who hears gets.</summary>
+    /// <summary>
+    /// What a blind strategy may earn: clearly below what someone who hears gets. Measured 2026-12-01
+    /// (300 sessions each): high-pass 24 / 24 / 15 %, ring out 22 / 15 / 11 / 6 %, EQ correction
+    /// 12 % then 0 %; multiple choice: frequency 33 / 29 / 20 %, EQ boost/cut 33 / 20 / 25 / 25 %.
+    /// The thinnest margins are high-pass 1-2 and ring out 1: retune those deliberately.
+    /// </summary>
     private const double Ceiling = 0.25;
 
     public static TheoryData<ExerciseKind, int> BandLevels()

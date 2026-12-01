@@ -16,7 +16,6 @@ namespace Headroom.Core.Training;
 /// <param name="StartDb">Level of the ring when it starts, in dBFS (pink noise is at -18 dBFS RMS).</param>
 /// <param name="GrowDbPerSecond">How fast the ring grows until it is pulled.</param>
 /// <param name="ToleranceOctaves">A cut this close to the ring pulls it.</param>
-/// <param name="NotchQ">Q of the notch, as wide as the tolerance, so a hit also looks like one.</param>
 public sealed record RingOutLevel(
     int Number,
     string Summary,
@@ -24,9 +23,11 @@ public sealed record RingOutLevel(
     double HighHz,
     double StartDb,
     double GrowDbPerSecond,
-    double ToleranceOctaves,
-    double NotchQ)
+    double ToleranceOctaves)
 {
+    /// <summary>Q of the notch: its bandwidth is the hit window (twice the tolerance), so a hit also looks like one.</summary>
+    public double NotchQ => Math.Round(FrequencyMath.QFromBandwidthOctaves(2 * ToleranceOctaves), 2);
+
     public const int QuestionCount = 5;
 
     /// <summary>The loudest a ring gets; the safety limiter stays in place above it (ADR-0008).</summary>
@@ -51,10 +52,10 @@ public static class RingOutCatalog
 {
     public static IReadOnlyList<RingOutLevel> Levels { get; } =
     [
-        new(1, "Clear ring · 250 Hz–4 kHz · ±1/4 oct", 250, 4000, StartDb: -30, GrowDbPerSecond: 2, ToleranceOctaves: 1.0 / 4, NotchQ: 2.87),
-        new(2, "Clear ring · 250 Hz–4 kHz · ±1/6 oct", 250, 4000, StartDb: -30, GrowDbPerSecond: 2, ToleranceOctaves: 1.0 / 6, NotchQ: 4.32),
-        new(3, "Quiet start · 125 Hz–8 kHz · ±1/6 oct", 125, 8000, StartDb: -42, GrowDbPerSecond: 1.5, ToleranceOctaves: 1.0 / 6, NotchQ: 4.32),
-        new(4, "Quiet start · 125 Hz–8 kHz · ±1/12 oct", 125, 8000, StartDb: -42, GrowDbPerSecond: 1.5, ToleranceOctaves: 1.0 / 12, NotchQ: 8.65),
+        new(1, "Clear ring · 250 Hz–4 kHz · ±1/4 oct", 250, 4000, StartDb: -30, GrowDbPerSecond: 2, ToleranceOctaves: 1.0 / 4),
+        new(2, "Clear ring · 250 Hz–4 kHz · ±1/6 oct", 250, 4000, StartDb: -30, GrowDbPerSecond: 2, ToleranceOctaves: 1.0 / 6),
+        new(3, "Quiet start · 125 Hz–8 kHz · ±1/6 oct", 125, 8000, StartDb: -42, GrowDbPerSecond: 1.5, ToleranceOctaves: 1.0 / 6),
+        new(4, "Quiet start · 125 Hz–8 kHz · ±1/12 oct", 125, 8000, StartDb: -42, GrowDbPerSecond: 1.5, ToleranceOctaves: 1.0 / 12),
     ];
 
     public static RingOutLevel Level(int number) => Levels.FirstOrDefault(l => l.Number == number) ?? Levels[0];
@@ -159,8 +160,8 @@ public sealed class RingOutSession : ISessionProgress
     /// <summary>Where the notch ended (at the cut's gain if it hit, otherwise at 0 dB).</summary>
     public ProcessorSpec? NotchAt(int index) => _notches[index];
 
-    /// <summary>The frequencies cut for a question, in order; the last one hit if the ring was pulled.</summary>
-    public IReadOnlyList<double> CutsAt(int index) => _cuts[index];
+    /// <summary>The frequencies cut for a question, in order; the last one hit if the ring was pulled. A copy.</summary>
+    public IReadOnlyList<double> CutsAt(int index) => [.. _cuts[index]];
 
     public RingOutScore? ScoreAt(int index) => _scores[index];
 
@@ -204,6 +205,11 @@ public sealed class RingOutSession : ISessionProgress
     /// </summary>
     public RingCut Cut(double notchHz, double? seconds)
     {
+        if (IsFinished)
+        {
+            throw new InvalidOperationException("The session is finished.");
+        }
+
         var index = CurrentIndex;
         if (_scores[index] is not null)
         {
@@ -232,6 +238,11 @@ public sealed class RingOutSession : ISessionProgress
     /// <summary>Ends the current ring as missed: given up, or nobody pulled it in time.</summary>
     public RingOutScore Miss(double notchHz)
     {
+        if (IsFinished)
+        {
+            throw new InvalidOperationException("The session is finished.");
+        }
+
         var index = CurrentIndex;
         if (_scores[index] is { } existing)
         {

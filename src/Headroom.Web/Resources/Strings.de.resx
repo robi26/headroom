@@ -838,7 +838,10 @@
   <data name="Ring.Cut" xml:space="preserve">
     <value>Cut bei {0}</value>
   </data>
-  <data name="Ring.CutsLeft" xml:space="preserve">
+  <data name="Ring.CutsLeft.One" xml:space="preserve">
+    <value>Noch 1 Cut</value>
+  </data>
+  <data name="Ring.CutsLeft.Other" xml:space="preserve">
     <value>Noch {0} Cuts</value>
   </data>
   <data name="Ring.GiveUp" xml:space="preserve">
@@ -857,7 +860,7 @@
     <value>Verpasst</value>
   </data>
   <data name="Ring.MissedCut" xml:space="preserve">
-    <value>Nicht {0}: Es pfeift noch. Noch {1} Cuts.</value>
+    <value>Bei {0} pfeift es noch weiter. {1}.</value>
   </data>
   <data name="Ring.MissedCutsRow" xml:space="preserve">
     <value>Cuts daneben · {0}</value>
@@ -875,7 +878,7 @@
     <value>Deine Notch ({0}, Q {1})</value>
   </data>
   <data name="Ring.PointsNote" xml:space="preserve">
-    <value>Volle Punkte innerhalb von {0}, danach alle {1} einen Punkt weniger, und {2} weniger für jeden Cut daneben. Ein Cut innerhalb von {4} um das Feedback zieht es raus; nach {3} Fehlversuchen gilt es als verpasst.</value>
+    <value>Volle Punkte innerhalb von {0}, danach alle {1} einen Punkt weniger, und {2} weniger für jeden Cut daneben. Ein Cut innerhalb von {3} um das Feedback zieht es raus; nach {4} Cuts daneben gilt es als verpasst.</value>
   </data>
   <data name="Ring.PractiseText" xml:space="preserve">
     <value>Spiel das Feedback nochmals ab und vergleich es mit einem Ton, den du kennst, zum Beispiel dem {0}-Band im Tongenerator. Techniker lernen die typischen Feedback-Frequenzen ihrer Wedges und Räume nach Gehör.</value>
@@ -926,7 +929,7 @@
     <value>Zeit</value>
   </data>
   <data name="Ring.TooEarly" xml:space="preserve">
-    <value>Da pfiff noch nichts. Noch {0} Cuts.</value>
+    <value>Da pfiff noch nichts. {0}.</value>
   </data>
   <data name="Ring.WhereLeft" xml:space="preserve">
     <value>Dort, wo du sie gelassen hast</value>
