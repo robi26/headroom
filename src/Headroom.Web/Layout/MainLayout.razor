@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject Headroom.Web.Listening.ListeningSetupService Listening
 @inject LanguageService Language
+@inject Headroom.Web.Training.TrainingService Training
 
 <a class="skip-link" href="#main">@L["Layout.SkipToContent"]</a>
 
@@ -27,7 +28,7 @@
     </a>
     <label class="language">
         <span class="sr-only">@L["Layout.Language"]</span>
-        <select value="@Languages.Current.Code" @onchange="ChangeLanguageAsync">
+        <select id="language" value="@_shownLanguage" @onchange="ChangeLanguageAsync">
             @foreach (var language in Languages.Supported)
             {
                 <option value="@language.Code" lang="@language.Code">@language.NativeName</option>
@@ -35,6 +36,18 @@
         </select>
     </label>
 </header>
+
+@if (_pendingLanguage is { } pending && Training.Current is { } session)
+{
+    @* A reload ends the session in memory (ADR-0014), so ask first. Inline, not a browser dialog. *@
+    <div class="language-confirm" role="alertdialog" aria-labelledby="language-confirm-text">
+        <p id="language-confirm-text">@L["Layout.LanguageConfirm", L.ExerciseName(session.Kind)]</p>
+        <div class="toolbar">
+            <button type="button" id="language-confirm" class="btn primary" @onclick="ConfirmLanguageAsync">@L["Layout.LanguageSwitch", pending.NativeName]</button>
+            <button type="button" id="language-cancel" class="btn" @onclick="CancelLanguage">@L["Common.Cancel"]</button>
+        </div>
+    </div>
+}
 
 <main id="main" class="page" tabindex="-1">
     @Body
@@ -51,6 +64,37 @@
 
     public void Dispose() => Listening.Changed -= OnListeningChanged;
 
+    /// <summary>What the switch shows; set back to the current language when a switch is cancelled.</summary>
+    private string _shownLanguage = Languages.Current.Code;
+
+    /// <summary>A switch waiting for confirmation, because it would end the running session.</summary>
+    private Language? _pendingLanguage;
+
     /// <summary>Stores the choice and reloads: Blazor loads a language's resources at startup (ADR-0014).</summary>
-    private Task ChangeLanguageAsync(ChangeEventArgs e) => Language.ChangeAsync(e.Value?.ToString() ?? "");
+    private async Task ChangeLanguageAsync(ChangeEventArgs e)
+    {
+        _shownLanguage = e.Value?.ToString() ?? Languages.Current.Code;
+        if (Languages.Find(_shownLanguage) is not { } language || language == Languages.Current)
+        {
+            CancelLanguage();
+            return;
+        }
+
+        if (Training.Current is { IsFinished: false })
+        {
+            _pendingLanguage = language;
+            return;
+        }
+
+        await Language.ChangeAsync(language.Code);
+    }
+
+    private Task ConfirmLanguageAsync() =>
+        _pendingLanguage is { } language ? Language.ChangeAsync(language.Code) : Task.CompletedTask;
+
+    private void CancelLanguage()
+    {
+        _pendingLanguage = null;
+        _shownLanguage = Languages.Current.Code;
+    }
 }

@@ -417,6 +417,10 @@ try {
   await screenshot('ring-out-de');
   check('german: no Blazor error', !(await blazorError()));
   await switchLanguage('en');
+  // A ring-out session is running here: the switch asks first, since the reload ends it.
+  const confirmText = await waitFor('language confirmation', () => text('.language-confirm'));
+  check('german: switching during a session asks first', confirmText.includes('Ring out'), confirmText);
+  await click('#language-confirm');
   const enHeading = await waitFor('English again', async () => { const t = await text('h1'); return t && t.startsWith('Ring 1 of') ? t : null; });
   check('german: switching back to English works', true, enHeading);
 

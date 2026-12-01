@@ -75,3 +75,15 @@
   border-radius: var(--radius-pill);
   font-size: 0.75rem;
 }
+
+.language-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) max(16px, 3vw);
+  border-bottom: 1px solid var(--b);
+  background: color-mix(in srgb, var(--b) 10%, var(--panel));
+}
+.language-confirm p { max-width: 70ch; }

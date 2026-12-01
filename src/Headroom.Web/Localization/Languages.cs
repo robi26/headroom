@@ -48,6 +48,16 @@ public static class Languages
         return English;
     }
 
+    /// <summary>
+    /// Like <see cref="Pick(string?, IEnumerable{string})"/>, but a supported language requested in the
+    /// address (?lang=de, used when the browser refuses to store the choice) wins over everything.
+    /// </summary>
+    public static Language Pick(string? requested, string? stored, IEnumerable<string> browserLanguages) =>
+        Find(requested) ?? Pick(stored, browserLanguages);
+
+    /// <summary>Query parameter that carries the language through a reload when it can't be stored.</summary>
+    public const string QueryParameter = "lang";
+
     public static Language? Find(string? code) =>
         Supported.FirstOrDefault(l => string.Equals(l.Code, code, StringComparison.OrdinalIgnoreCase));
 }

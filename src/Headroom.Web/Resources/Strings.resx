@@ -40,6 +40,9 @@
   <data name="Common.Back" xml:space="preserve">
     <value>Back</value>
   </data>
+  <data name="Common.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
   <data name="Common.Frequency" xml:space="preserve">
     <value>Frequency</value>
   </data>
@@ -657,6 +660,12 @@
   </data>
   <data name="Layout.Language" xml:space="preserve">
     <value>Language</value>
+  </data>
+  <data name="Layout.LanguageConfirm" xml:space="preserve">
+    <value>Switching the language reloads the page and ends your {0} session. The answers you gave stay in your history.</value>
+  </data>
+  <data name="Layout.LanguageSwitch" xml:space="preserve">
+    <value>Switch to {0}</value>
   </data>
   <data name="Layout.LevelSet" xml:space="preserve">
     <value>{0} · level set</value>

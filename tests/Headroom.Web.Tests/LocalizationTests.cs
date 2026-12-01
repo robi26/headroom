@@ -72,7 +72,8 @@ public partial class LocalizationTests : WebTestContext
         var sources = Directory.EnumerateFiles(Path.Combine(root, "src", "Headroom.Web"), "*.*", SearchOption.AllDirectories)
             .Where(f => (f.EndsWith(".razor", StringComparison.Ordinal) || f.EndsWith(".cs", StringComparison.Ordinal)) && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
 
-        var literal = sources.SelectMany(f => LiteralKey().Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value)).ToHashSet();
+        var areas = known.Select(k => k[..k.IndexOf('.', StringComparison.Ordinal)]).ToHashSet();
+        var literal = sources.SelectMany(f => KeysIn(File.ReadAllText(f), areas)).ToHashSet();
         var built = new List<string>();
         built.AddRange(Enum.GetNames<PlaybackDevice>().SelectMany(d => new[] { $"Device.{d}", $"Setup.Note.{d}" }));
         built.AddRange(Enum.GetNames<FilterKind>().Select(k => $"Filter.{k}"));
@@ -142,6 +143,88 @@ public partial class LocalizationTests : WebTestContext
         Assert.Equal((code, detail), (error.Code, error.Detail));
     }
 
+    [Fact]
+    public void The_key_collector_sees_every_way_the_code_writes_a_key()
+    {
+        const string sample = """
+            @L["Train.Title"]
+            @(cond ? L["Hpf.A"] : L["Hpf.B"])
+            L[score.Pulled ? "Ring.ResultPulled" : "Ring.ResultMissed"]
+            new(Listen.Original, "original", "1", "Exercise.Original", "Hpf.OriginalDetail")
+            Get(l, "Level.Frequency", bands)
+            L.WithValues("Exercise.ResultEq", a, b)
+            "./js/page.js" "Headroom.Web.Resources.Strings" "Exercise"
+            <button @onclick="Training.End">
+            """;
+
+        var keys = KeysIn(sample, ["Train", "Training", "Hpf", "Ring", "Exercise", "Level"]);
+
+        Assert.Equal(
+            ["Exercise.Original", "Exercise.ResultEq", "Hpf.A", "Hpf.B", "Hpf.OriginalDetail", "Level.Frequency", "Ring.ResultMissed", "Ring.ResultPulled", "Train.Title"],
+            keys.Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("de", "en", "de")]
+    [InlineData(null, "de", "de")]
+    [InlineData("xx", "de", "de")]
+    public void A_language_requested_in_the_address_wins_over_the_stored_one(string? requested, string stored, string expected)
+    {
+        Assert.Equal(expected, Languages.Pick(requested, stored, []).Code);
+    }
+
+    [Fact]
+    public async Task A_language_the_browser_refuses_to_store_travels_in_the_address()
+    {
+        Store.Unavailable = true;
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("train?lang=en");
+
+        await Services.GetRequiredService<LanguageService>().ChangeAsync("de");
+
+        Assert.EndsWith("/train?lang=de", navigation.Uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Switching_during_a_session_asks_first_and_can_be_cancelled()
+    {
+        GivenListeningSetup();
+        await Services.GetRequiredService<Headroom.Web.Training.TrainingService>().StartRingOutAsync(RingOutCatalog.Level(3), track: null);
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("train/ring-out");
+        var cut = Render<Headroom.Web.Layout.MainLayout>();
+
+        cut.Find("#language").Change("de");
+        Assert.Contains("ends your Ring out session", cut.Find(".language-confirm").TextContent, StringComparison.Ordinal);
+        Assert.False(Store.Values.ContainsKey(Languages.StorageKey));
+
+        cut.Find("#language-cancel").Click();
+        Assert.Empty(cut.FindAll(".language-confirm"));
+        Assert.Equal("en", cut.Find("#language").GetAttribute("value"));
+
+        cut.Find("#language").Change("de");
+        cut.Find("#language-confirm").Click();
+        Assert.Equal("\"de\"", Store.Values[Languages.StorageKey]);
+    }
+
+    [Fact]
+    public void Without_a_session_the_switch_reloads_at_once()
+    {
+        var cut = Render<Headroom.Web.Layout.MainLayout>();
+
+        cut.Find("#language").Change("de");
+
+        Assert.Empty(cut.FindAll(".language-confirm"));
+        Assert.Equal("\"de\"", Store.Values[Languages.StorageKey]);
+    }
+
+    /// <summary>Every "Area.Name" string literal whose area exists in the resources: keys however the code writes them.</summary>
+    private static IEnumerable<string> KeysIn(string source, HashSet<string> areas) =>
+        StringLiteralKey().Matches(source)
+            .Select(m => m.Groups[1].Value)
+            .Where(key => areas.Contains(key[..key.IndexOf('.', StringComparison.Ordinal)]))
+            .Distinct();
+
     private static string Placeholders(string text) =>
         string.Join(',', Placeholder().Matches(text).Select(m => m.Value).Distinct().Order(StringComparer.Ordinal));
 
@@ -159,7 +242,10 @@ public partial class LocalizationTests : WebTestContext
     [GeneratedRegex(@"\{\d+\}")]
     private static partial Regex Placeholder();
 
-    /// <summary>L["Key"] and L.WithValues("Key"), plus keys in ListenOption records ("Exercise.Original").</summary>
-    [GeneratedRegex(@"(?:L\[|WithValues\(|L\[\$?)""([A-Z][A-Za-z]+(?:\.[A-Za-z0-9-]+)+)""")]
-    private static partial Regex LiteralKey();
+    /// <summary>
+    /// A string literal that looks like a key: "Area.Name", "Exercise.eq-band.Name". Not right after "=",
+    /// where Razor attributes hold C# expressions (@onclick="Training.End").
+    /// </summary>
+    [GeneratedRegex(@"(?<!=)""([A-Z][A-Za-z]+(?:\.[A-Za-z0-9-]+)+)""")]
+    private static partial Regex StringLiteralKey();
 }

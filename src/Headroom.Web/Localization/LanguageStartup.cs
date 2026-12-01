@@ -1,5 +1,6 @@
 using System.Globalization;
 using Headroom.Web.Storage;
+using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
 namespace Headroom.Web.Localization;
@@ -14,6 +15,7 @@ public static class LanguageStartup
     {
         ArgumentNullException.ThrowIfNull(js);
         string? stored = null;
+        string? requested = null;
         string[] browser = [];
         IJSObjectReference? page = null;
         try
@@ -29,13 +31,14 @@ public static class LanguageStartup
         {
             page = await js.InvokeAsync<IJSObjectReference>("import", "./js/page.js");
             browser = await page.InvokeAsync<string[]>("browserLanguages");
+            requested = await page.InvokeAsync<string?>("languageParameter");
         }
         catch (JSException)
         {
             // English then.
         }
 
-        var language = Languages.Pick(stored, browser);
+        var language = Languages.Pick(requested, stored, browser);
         CultureInfo.DefaultThreadCurrentCulture = language.Culture;
         CultureInfo.DefaultThreadCurrentUICulture = language.Culture;
         CultureInfo.CurrentCulture = language.Culture;
@@ -57,8 +60,11 @@ public static class LanguageStartup
     }
 }
 
-/// <summary>Switches the language: stores the choice and reloads, so the new resources load.</summary>
-public sealed class LanguageService(ISettingsStore settings, Microsoft.AspNetCore.Components.NavigationManager navigation)
+/// <summary>
+/// Switches the language: stores the choice and reloads, so the new resources load. If the browser
+/// refuses to store it (private window), the reload carries it in the address (?lang=de) instead.
+/// </summary>
+public sealed class LanguageService(ISettingsStore settings, NavigationManager navigation)
 {
     public async Task ChangeAsync(string code)
     {
@@ -67,15 +73,16 @@ public sealed class LanguageService(ISettingsStore settings, Microsoft.AspNetCor
             return;
         }
 
+        string? carried = null;
         try
         {
             await settings.SetAsync(Languages.StorageKey, language.Code);
         }
         catch (JSException)
         {
-            // Not stored: the reload falls back to the browser language. Nothing better to do here.
+            carried = language.Code;
         }
 
-        navigation.NavigateTo(navigation.Uri, forceLoad: true);
+        navigation.NavigateTo(navigation.GetUriWithQueryParameter(Languages.QueryParameter, carried), forceLoad: true);
     }
 }

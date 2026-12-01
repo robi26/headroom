@@ -40,6 +40,9 @@
   <data name="Common.Back" xml:space="preserve">
     <value>Zurück</value>
   </data>
+  <data name="Common.Cancel" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
   <data name="Common.Frequency" xml:space="preserve">
     <value>Frequenz</value>
   </data>
@@ -657,6 +660,12 @@
   </data>
   <data name="Layout.Language" xml:space="preserve">
     <value>Sprache</value>
+  </data>
+  <data name="Layout.LanguageConfirm" xml:space="preserve">
+    <value>Beim Wechsel der Sprache wird die Seite neu geladen und deine Session {0} beendet. Deine bisherigen Antworten bleiben gespeichert.</value>
+  </data>
+  <data name="Layout.LanguageSwitch" xml:space="preserve">
+    <value>Zu {0} wechseln</value>
   </data>
   <data name="Layout.LevelSet" xml:space="preserve">
     <value>{0} · Pegel eingestellt</value>
