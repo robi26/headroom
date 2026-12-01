@@ -14,7 +14,11 @@ public static class ExerciseCatalog
     /// <summary>125 Hz to 8 kHz: the octaves where most instruments live, without the extremes.</summary>
     private static readonly IReadOnlyList<OctaveBand> MiddleOctaves = [.. OctaveBands.Iso.Skip(2).Take(7)];
 
+    /// <summary>Exercises where the answer is a band (ADR-0007); they share the question page.</summary>
     public static IReadOnlyList<ExerciseKind> Kinds { get; } = [ExerciseKind.FrequencyRecognition, ExerciseKind.EqBandId];
+
+    /// <summary>Every exercise, including EQ correction with its own page and levels (<see cref="CorrectionCatalog"/>).</summary>
+    public static IReadOnlyList<ExerciseKind> AllKinds { get; } = [.. Kinds, ExerciseKind.EqCorrection];
 
     public static IReadOnlyList<ExerciseLevel> FrequencyLevels { get; } =
     [
@@ -48,12 +52,14 @@ public static class ExerciseCatalog
     public static string Name(ExerciseKind kind) => kind switch
     {
         ExerciseKind.EqBandId => "EQ boost/cut ID",
+        ExerciseKind.EqCorrection => "EQ correction",
         _ => "Frequency recognition",
     };
 
     public static string Description(ExerciseKind kind) => kind switch
     {
         ExerciseKind.EqBandId => "One band of an EQ is boosted or cut on pink noise. Compare with the original and name the band.",
+        ExerciseKind.EqCorrection => "A hidden EQ has changed the sound. Set your own EQ until it sounds like the original again, then see how close you got.",
         _ => "Hear a sine tone and name its octave band. Builds the frequency map every mixing decision starts from.",
     };
 
@@ -61,12 +67,13 @@ public static class ExerciseCatalog
     public static string Slug(ExerciseKind kind) => kind switch
     {
         ExerciseKind.EqBandId => "eq-band",
+        ExerciseKind.EqCorrection => "eq-correction",
         _ => "frequency",
     };
 
     public static bool TryParseSlug(string? slug, out ExerciseKind kind)
     {
-        foreach (var candidate in Kinds)
+        foreach (var candidate in AllKinds)
         {
             if (string.Equals(Slug(candidate), slug, StringComparison.OrdinalIgnoreCase))
             {

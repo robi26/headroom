@@ -1,6 +1,7 @@
 # 0007. Exercise model and scoring
 
 - Status: Accepted
+- Amended by: [0012](0012-eq-correction-exercise.md)
 - Date: 2026-11-29
 
 ## Context

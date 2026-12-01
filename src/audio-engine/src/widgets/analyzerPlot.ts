@@ -57,6 +57,7 @@ export class AnalyzerPlot {
   private peaksB = new Float32Array(0);
   private curve = new Float32Array(0);
   private bandCurve = new Float32Array(0);
+  private prefixCurve = new Float32Array(0);
 
   private frame = 0;
   private lastFrameTime = 0;
@@ -97,7 +98,7 @@ export class AnalyzerPlot {
     this.buildDbLabels();
     this.buildNodes();
     this.buildMarkers();
-    if (this.options.editable) this.engine.setChain(this.bands);
+    if (this.options.editable) this.engine.setChain(this.chain());
     this.area.addEventListener('wheel', this.onWheel, { passive: false });
 
     this.stopWatchingTheme = watchTheme(() => {
@@ -114,7 +115,7 @@ export class AnalyzerPlot {
   setBands(bands: ProcessorSpec[], selected: number): void {
     this.bands = bands.map(clampBand);
     this.selected = clamp(selected, 0, Math.max(0, this.bands.length - 1));
-    if (this.options.editable) this.engine.setChain(this.bands);
+    if (this.options.editable) this.engine.setChain(this.chain());
     if (this.nodes.length !== this.bands.length) this.buildNodes();
     this.positionNodes();
   }
@@ -127,7 +128,9 @@ export class AnalyzerPlot {
   setOptions(options: PlotOptions): void {
     const relayout = options.smoothingOctaves !== this.options.smoothingOctaves;
     const rebuild = options.editable !== this.options.editable || options.showCurve !== this.options.showCurve;
+    const rechain = options.editable && (!this.options.editable || !sameBands(options.prefix, this.options.prefix));
     this.options = { ...options };
+    if (rechain) this.engine.setChain(this.chain());
     if (rebuild) {
       this.buildDbLabels();
       this.buildNodes();
@@ -174,6 +177,7 @@ export class AnalyzerPlot {
     this.peaksB = new Float32Array(count).fill(-Infinity);
     this.curve = new Float32Array(count);
     this.bandCurve = new Float32Array(count);
+    this.prefixCurve = new Float32Array(count);
     this.positionNodes();
     this.positionDbLabels();
     this.positionMarkers();
@@ -272,9 +276,14 @@ export class AnalyzerPlot {
     this.send('OnBandSelected', index);
   }
 
+  /** Path B's chain: the hidden prefix, if any, then the user's bands. */
+  private chain(): ProcessorSpec[] {
+    return [...(this.options.prefix ?? []), ...this.bands];
+  }
+
   private changeBand(index: number, band: ProcessorSpec): void {
     this.bands[index] = clampBand(band);
-    this.engine.setChain(this.bands);
+    this.engine.setChain(this.chain());
     this.positionNodes();
     this.notifyChange.call(index);
   }
@@ -311,7 +320,7 @@ export class AnalyzerPlot {
     this.changeBand(drag.index, {
       ...band,
       frequencyHz: roundFrequency(unitToFreq(x / this.width)),
-      gainDb: Math.round(this.eqDb(y) * 10) / 10,
+      gainDb: this.options.lockGain ? band.gainDb : Math.round(this.eqDb(y) * 10) / 10,
     });
   };
 
@@ -335,13 +344,14 @@ export class AnalyzerPlot {
       }
       case 'ArrowUp':
       case 'ArrowDown': {
+        if (this.options.lockGain) break;
         const step = (coarse ? 3 : 0.5) * (e.key === 'ArrowDown' ? -1 : 1);
         next = { ...band, gainDb: Math.round((band.gainDb + step) * 10) / 10 };
         break;
       }
       case 'PageUp':
       case 'PageDown':
-        if (band.kind === 'peaking') next = { ...band, q: roundQ(band.q * Math.pow(2, e.key === 'PageUp' ? 1 / 6 : -1 / 6)) };
+        if (band.kind === 'peaking' && !this.options.lockQ) next = { ...band, q: roundQ(band.q * Math.pow(2, e.key === 'PageUp' ? 1 / 6 : -1 / 6)) };
         break;
     }
     if (!next) return;
@@ -351,7 +361,7 @@ export class AnalyzerPlot {
   }
 
   private readonly onWheel = (e: WheelEvent): void => {
-    if (!this.options.editable) return;
+    if (!this.options.editable || this.options.lockQ) return;
     const index = this.selected;
     const band = this.bands[index];
     if (!band || band.kind !== 'peaking') return;
@@ -384,7 +394,9 @@ export class AnalyzerPlot {
       if (this.options.showA) this.drawSpectrum(analysers.a, this.levelsA, this.peaksA, dt, this.theme.a, false);
     }
 
-    if (this.options.showCurve && this.engine.getChainResponse(this.columns, this.curve)) {
+    if (this.options.showCurve && this.options.prefix) {
+      this.drawWithPrefix(this.options.prefix);
+    } else if (this.options.showCurve && this.engine.getChainResponse(this.columns, this.curve)) {
       if (this.options.showBands !== false) this.drawBands();
       this.strokeCurve(this.curve, this.theme.text, 2.5, []);
     }
@@ -500,6 +512,43 @@ export class AnalyzerPlot {
     }
   }
 
+  /**
+   * Curves for a chain with a hidden prefix, computed from the settings: the user's bands and their
+   * sum; with showPrefix also the hidden curve (dashed) and what is left after both, as an area.
+   */
+  private drawWithPrefix(prefix: ProcessorSpec[]): void {
+    if (!this.engine.getSpecResponse(this.bands, this.columns, this.curve)) return;
+    if (this.options.showPrefix && this.engine.getSpecResponse(prefix, this.columns, this.prefixCurve)) {
+      const left = this.bandCurve;
+      for (let i = 0; i < left.length; i++) left[i] = (this.prefixCurve[i] ?? 0) + (this.curve[i] ?? 0);
+      this.fillCurve(left, withAlpha(this.theme.near, 0.3));
+      this.strokeCurve(left, this.theme.near, 1.5, []);
+      this.strokeCurve(this.prefixCurve, this.theme.bad, 2, [7, 5]);
+    } else if (this.options.showBands !== false) {
+      this.bands.forEach((band, index) => {
+        if (!this.engine.getSpecResponse([band], this.columns, this.bandCurve)) return;
+        const colour = bandColour(this.theme, index);
+        const selected = index === this.selected && this.options.editable;
+        this.fillCurve(this.bandCurve, withAlpha(colour, selected ? 0.42 : 0.24));
+        this.strokeCurve(this.bandCurve, withAlpha(colour, selected ? 1 : 0.75), selected ? 1.75 : 1.25, []);
+      });
+    }
+    this.strokeCurve(this.curve, this.theme.text, 2.5, []);
+  }
+
+  /** Area between 0 dB and a curve. */
+  private fillCurve(values: Float32Array, colour: string): void {
+    const g = this.g;
+    const zero = this.eqY(0);
+    g.beginPath();
+    g.moveTo(0, zero);
+    for (let i = 0; i < values.length; i++) g.lineTo(i, this.eqY(values[i] ?? 0));
+    g.lineTo(this.width, zero);
+    g.closePath();
+    g.fillStyle = colour;
+    g.fill();
+  }
+
   private drawMarkers(markers: PlotMarker[]): void {
     const g = this.g;
     for (const marker of markers) {
@@ -551,6 +600,14 @@ export class AnalyzerPlot {
 export function roundFrequency(hz: number): number {
   const step = hz < 100 ? 0.1 : hz < 1000 ? 1 : 10;
   return Math.round(hz / step) * step;
+}
+
+function sameBands(a: ProcessorSpec[] | null | undefined, b: ProcessorSpec[] | null | undefined): boolean {
+  if (!a || !b) return !a === !b;
+  return a.length === b.length && a.every((x, i) => {
+    const y = b[i]!;
+    return x.kind === y.kind && x.frequencyHz === y.frequencyHz && x.gainDb === y.gainDb && x.q === y.q;
+  });
 }
 
 export function roundQ(q: number): number {

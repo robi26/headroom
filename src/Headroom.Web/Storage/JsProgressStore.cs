@@ -14,6 +14,9 @@ public sealed class JsProgressStore(IJSRuntime js) : IProgressStore, IAsyncDispo
     public async Task AddResultAsync(ResultRecord result) =>
         await (await _module.GetAsync()).InvokeVoidAsync("addResult", result);
 
+    public async Task AddCorrectionResultAsync(CorrectionResultRecord result) =>
+        await (await _module.GetAsync()).InvokeVoidAsync("addResult", result);
+
     public async Task<IReadOnlyList<SessionRecord>> GetRecentSessionsAsync(int limit) =>
         await (await _module.GetAsync()).InvokeAsync<SessionRecord[]>("getRecentSessions", limit);
 

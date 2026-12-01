@@ -1,11 +1,11 @@
 @inject TrainingService Training
 
 @* Shown in Explore when the user came from a result ("Open in Explore"), so the session is one click away. *@
-@if (ExerciseCatalog.TryParseSlug(Slug, out var kind) && Training.Active is { } session && session.Level.Kind == kind)
+@if (ExerciseCatalog.TryParseSlug(Slug, out var kind) && Training.Current is { } session && session.Kind == kind)
 {
     <a class="back-to-session" href="@($"train/{ExerciseCatalog.Slug(kind)}")">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>
-        Back to your @ExerciseCatalog.Name(kind) session (question @(Math.Min(session.CurrentIndex + 1, session.Questions.Count)) of @session.Questions.Count)
+        Back to your @ExerciseCatalog.Name(kind) session (question @(Math.Min(session.CurrentIndex + 1, session.QuestionCount)) of @session.QuestionCount)
     </a>
 }
 

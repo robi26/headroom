@@ -29,7 +29,7 @@ It starts with frequencies and EQ; compressors come later. Decisions are recorde
 - Still open: bundled clips with manifest and credits page (ADR-0006), waiting for licensed material.
 
 ### M3: A/B, EQ matching, own tracks
-- **A/B** exercise with loudness matching; **EQ matching** with curve-difference scoring.
+- **A/B** exercise with loudness matching; **EQ matching** with curve-difference scoring. *Started early as EQ correction (ADR-0012):* a hidden EQ changes pink noise or an own track, the user sets an EQ that undoes it and then sees both; 5 levels from "1 bell, find the frequency" to "shelf and bell", scored by the remaining curve error relative to the hidden EQ. The matching variant can follow as a mode.
 - Difficulty ladder and level promotion.
 - Import user tracks (usable in Explore and Train), loop region, band coverage detection. *Started early:* the EQ playground can play the user's own files (any format the browser decodes, up to 200 MB). They are stored as the original file in IndexedDB (schema v3, `tracks`), never uploaded, and play at the pink-noise reference level (RMS corrected to −18 dBFS, at most +12 dB). Still to do: loop region, band coverage, use in Train.
 - Spectrogram in Explore.

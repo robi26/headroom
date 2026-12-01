@@ -7,6 +7,7 @@
 
 <PageTitle>@(_known ? ExerciseCatalog.Name(_kind) : "Exercise") · Headroom</PageTitle>
 
+<div class="exercise-page">
 @if (!_known)
 {
     <span class="label">Train</span>
@@ -52,16 +53,7 @@ else
         <ListeningNotice />
     }
 
-    <ol class="progress" aria-label="Session progress">
-        @for (var i = 0; i < _session.Questions.Count; i++)
-        {
-            var score = _session.ScoreAt(i);
-            var current = i == _session.CurrentIndex && score is null;
-            <li class="@ProgressClass(score, current)" aria-label="@ProgressLabel(i, score, current)">
-                <span class="mono" aria-hidden="true">@(score is null ? current ? (i + 1).ToString(CultureInfo.InvariantCulture) : "" : Mark(score.Verdict))</span>
-            </li>
-        }
-    </ol>
+    <SessionProgressBar Verdicts="@([.. Enumerable.Range(0, _session.Questions.Count).Select(i => _session.ScoreAt(i)?.Verdict)])" Current="_session.CurrentIndex" />
 
     @if (Training.StorageError is not null)
     {
@@ -85,11 +77,11 @@ else
                         var q = _session.Questions[i];
                         var a = _session.AnswerAt(i)!;
                         var s = _session.ScoreAt(i)!;
-                        <tr class="@VerdictClass(s.Verdict)">
+                        <tr class="@VerdictDisplay.CssClass(s.Verdict)">
                             <td>@(i + 1)</td>
                             <td>@Describe(q)</td>
                             <td>@DescribeAnswer(a)</td>
-                            <td class="num"><span class="sr-only">@VerdictName(s.Verdict), </span>@s.Points / @s.MaxPoints</td>
+                            <td class="num"><span class="sr-only">@VerdictDisplay.Name(s.Verdict), </span>@s.Points / @s.MaxPoints</td>
                         </tr>
                     }
                 </tbody>
@@ -193,7 +185,7 @@ else
 
         <section class="card verdict" aria-labelledby="verdict-title">
             <div class="verdict-main">
-                <span class="verdict-mark @VerdictClass(score.Verdict)" aria-hidden="true">@Mark(score.Verdict)</span>
+                <span class="verdict-mark @VerdictDisplay.CssClass(score.Verdict)" aria-hidden="true">@VerdictDisplay.Mark(score.Verdict)</span>
                 <div class="verdict-text">
                     <h2 id="verdict-title" tabindex="-1" @ref="_verdictHeading">@VerdictTitle(score)</h2>
                     <p class="muted">You said <span class="mono strong">@DescribeAnswer(answer)</span>. @(isEq ? "It was a" : "The tone was") <span class="mono strong">@Describe(question)</span>@(isEq ? $", Q {AudioFormat.Q(question.Q)} (one octave wide)" : "").</p>
@@ -254,6 +246,7 @@ else
         <p class="error" role="alert">Audio problem: @EngineError</p>
     }
 }
+</div>
 
 @code {
     private static readonly IReadOnlyList<string> ShortcutKeys =
@@ -284,7 +277,8 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _known = ExerciseCatalog.TryParseSlug(Slug, out _kind);
+        // EQ correction has its own page (train/eq-correction).
+        _known = ExerciseCatalog.TryParseSlug(Slug, out _kind) && ExerciseCatalog.Kinds.Contains(_kind);
         if (!_known)
         {
             return;
@@ -574,32 +568,6 @@ else
         };
     }
 
-    private static string Mark(Verdict verdict) => verdict switch
-    {
-        Verdict.Correct => "✓",
-        Verdict.Close => "½",
-        _ => "✗",
-    };
-
-    private static string VerdictName(Verdict verdict) => verdict switch
-    {
-        Verdict.Correct => "correct",
-        Verdict.Close => "close",
-        _ => "wrong",
-    };
-
-    private static string VerdictClass(Verdict verdict) => verdict switch
-    {
-        Verdict.Correct => "good",
-        Verdict.Close => "near",
-        _ => "bad",
-    };
-
-    private static string ProgressClass(QuestionScore? score, bool current) =>
-        score is not null ? VerdictClass(score.Verdict) : current ? "current" : "";
-
-    private static string ProgressLabel(int index, QuestionScore? score, bool current) =>
-        $"Question {index + 1}: {(score is not null ? VerdictName(score.Verdict) : current ? "current" : "not yet answered")}";
 
     private static string Pressed(bool on) => on ? "true" : "false";
 }

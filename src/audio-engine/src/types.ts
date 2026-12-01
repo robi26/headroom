@@ -51,6 +51,18 @@ export interface PlotOptions {
   showBands?: boolean;
   /** Labelled frequency lines drawn over everything else. */
   markers?: PlotMarker[] | null;
+  /**
+   * Bands at the start of path B's chain that the user can't see or edit, e.g. the hidden EQ of a
+   * correction exercise. With a prefix, curves are computed from the band settings, not read from
+   * the chain, so the prefix never shows unless {@link showPrefix} is set.
+   */
+  prefix?: ProcessorSpec[] | null;
+  /** Draw the prefix's curve and what is left after the user's bands (prefix + bands). */
+  showPrefix?: boolean;
+  /** Dragging and arrow keys don't change gain (the level presets it). */
+  lockGain?: boolean;
+  /** Wheel and Page Up/Down don't change Q. */
+  lockQ?: boolean;
 }
 
 export type LimiterKind = 'brick-wall' | 'fallback';
