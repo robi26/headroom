@@ -155,4 +155,19 @@ public class RingOutTrainingTests : WebTestContext
         Assert.Contains("5 of 5 rings pulled", cut.Markup, StringComparison.Ordinal);
         Assert.True(Progress.Sessions.Single().IsComplete);
     }
+
+    [Fact]
+    public async Task A_slow_track_url_does_not_break_the_first_render()
+    {
+        var song = FakeTrackLibrary.Track("Song");
+        Tracks.Tracks.Add(song);
+        GivenListeningSetup();
+        var session = await Training.StartRingOutAsync(RingOutCatalog.Level(1), song, seed: 5);
+        Tracks.UrlGate = new TaskCompletionSource();
+
+        Render<RingOutTraining>();
+
+        Assert.Equal([session.Current.NotchStart], Plot.InitialBands);
+        Tracks.UrlGate.SetResult();
+    }
 }

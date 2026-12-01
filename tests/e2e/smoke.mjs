@@ -346,15 +346,20 @@ try {
   const notchStart = await waitFor('notch', () => exec("const n = document.querySelector('.hr-plot__node'); return n && n.getAttribute('aria-valuetext');"));
   await click('#exercise-play');
   await sleep(4000); // the ring starts 1.5-3.5 s after Play
-  // The notch starts ~2.6 octaves above rings below 1 kHz, and below the others: sweep towards the ring.
-  const startHz = Number((notchStart.match(/([\d.]+) (k?)Hz/) ?? []).slice(1).reduce((n, k) => (k === 'k' ? n * 1000 : Number(n))));
-  const key = startHz >= 1000 ? '\uE012' : '\uE014'; // ArrowLeft : ArrowRight, 1/24 octave each
+  // The notch starts at a random place at least two octaves from the ring (level 1 rings are within
+  // 250 Hz-4 kHz). Sweep in 1/24-octave steps towards the middle, and turn round at the edge of that range.
+  const hzOf = (t) => { const m = t.match(/([\d.]+) (k?)Hz/); return m ? Number(m[1]) * (m[2] ? 1000 : 1) : NaN; };
+  const notchHz = async () => hzOf(await exec("return document.querySelector('.hr-plot__node').getAttribute('aria-valuetext')"));
+  let left = hzOf(notchStart) > 1000;
   await exec("document.querySelector('.hr-plot__node').focus()");
   let ringVerdict = null;
-  for (let i = 0; i < 40 && !ringVerdict; i++) {
-    await keys('.hr-plot__node', key.repeat(4));
-    await sleep(120);
+  for (let i = 0; i < 120 && !ringVerdict; i++) {
+    await keys('.hr-plot__node', (left ? '\uE012' : '\uE014').repeat(6)); // ArrowLeft : ArrowRight
+    await sleep(80);
     ringVerdict = await text('#verdict-title');
+    const hz = ringVerdict ? 0 : await notchHz();
+    if (left && hz < 230) left = false;
+    else if (!left && hz > 4400) left = true;
   }
   check('ring out: sweeping the notch onto the ring pulls it', String(ringVerdict).startsWith('Pulled'), { notchStart, ringVerdict });
   await sleep(800);

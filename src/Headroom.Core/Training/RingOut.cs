@@ -152,7 +152,7 @@ public sealed class RingOutSession : ISessionProgress
 
             previous = hz;
             var delay = Math.Round(1.5 + (random.NextDouble() * 2), 1);
-            questions.Add(new RingQuestion(i, hz, delay, NotchStart(hz)));
+            questions.Add(new RingQuestion(i, hz, delay, NotchStart(hz, random)));
         }
 
         return new RingOutSession(level, seed, questions);
@@ -194,10 +194,7 @@ public sealed class RingOutSession : ISessionProgress
         return !IsFinished;
     }
 
-    /// <summary>The notch starts two to three octaves away from the ring, on the side with more room.</summary>
-    private static ProcessorSpec NotchStart(double ringHz)
-    {
-        var start = ringHz < 1000 ? Math.Min(ringHz * 6, 12000) : Math.Max(ringHz / 6, 60);
-        return new ProcessorSpec(FilterKind.Peaking, EqBands.RoundFrequency(start), RingOutLevel.NotchGainDb, RingOutLevel.NotchQ);
-    }
+    /// <summary>The notch starts at a random frequency at least two octaves from the ring, so where it starts says nothing about the ring.</summary>
+    private static ProcessorSpec NotchStart(double ringHz, SeededRandom random) =>
+        new(FilterKind.Peaking, FrequencyDraw.LogUniformAvoiding(random, 60, 12000, [ringHz], 2), RingOutLevel.NotchGainDb, RingOutLevel.NotchQ);
 }

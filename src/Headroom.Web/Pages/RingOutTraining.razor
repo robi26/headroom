@@ -255,8 +255,9 @@ else
         }
 
         _session = active ?? await Training.StartRingOutAsync(RingOutCatalog.Level(Level ?? 1), track: null);
-        _source = await SourceAsync();
+        // Before the next await: the page renders while it waits, and the plot must attach with these bands.
         LoadQuestion();
+        _source = await SourceAsync();
         await base.OnInitializedAsync();
     }
 

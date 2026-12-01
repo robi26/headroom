@@ -109,4 +109,20 @@ public class HighPassTrainingTests : WebTestContext
         Assert.Equal(FilterKind.HighPass, Engine.Chain[0].Kind);
         Assert.Contains("12 dB/oct", cut.Markup, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task A_slow_track_url_does_not_break_the_first_render()
+    {
+        var song = FakeTrackLibrary.Track("Song");
+        Tracks.Tracks.Add(song);
+        GivenListeningSetup();
+        var session = await Training.StartHighPassAsync(HighPassCatalog.Level(2), song, seed: 2);
+        Tracks.UrlGate = new TaskCompletionSource();
+
+        Render<HighPassTraining>();
+
+        Assert.Equal([session.Current.Start], Plot.InitialBands);
+        Assert.Equal(FilterKind.HighPass, Plot.InitialBands[0].Kind);
+        Tracks.UrlGate.SetResult();
+    }
 }

@@ -43,11 +43,23 @@ public class FohExerciseTests
         {
             Assert.InRange(q.FrequencyHz, 250, 4000);
             Assert.InRange(q.DelaySeconds, 1.5, 3.5);
-            Assert.True(FrequencyMath.OctaveDistance(q.FrequencyHz, q.NotchStart.FrequencyHz) >= 2.5);
+            Assert.True(FrequencyMath.OctaveDistance(q.FrequencyHz, q.NotchStart.FrequencyHz) >= 2);
+            Assert.InRange(q.NotchStart.FrequencyHz, 60, 12000);
             Assert.Equal((RingOutLevel.NotchGainDb, RingOutLevel.NotchQ), (q.NotchStart.GainDb, q.NotchStart.Q));
         });
         Assert.All(session.Questions.Zip(session.Questions.Skip(1)), p => Assert.True(FrequencyMath.OctaveDistance(p.First.FrequencyHz, p.Second.FrequencyHz) >= 1));
         Assert.Equal(session.Questions, RingOutSession.Create(level, 31.5, seed: 4, questionCount: 60).Questions);
+    }
+
+    [Fact]
+    public void The_notch_start_is_random_so_it_says_nothing_about_the_ring()
+    {
+        var offsets = RingOutSession.Create(RingOutCatalog.Level(3), 31.5, seed: 8, questionCount: 60).Questions
+            .Select(q => Math.Round(Math.Log2(q.NotchStart.FrequencyHz / q.FrequencyHz), 2))
+            .Distinct()
+            .Count();
+
+        Assert.True(offsets > 40, $"only {offsets} different offsets");
     }
 
     [Fact]
