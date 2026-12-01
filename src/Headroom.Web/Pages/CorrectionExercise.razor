@@ -275,7 +275,7 @@ else
     private ElementReference _verdictHeading;
     private bool _focusVerdict;
 
-    private string SourceName => Training.CorrectionTrack is { } track && !_trackMissing ? track.Name : "Pink noise";
+    private string SourceName => Training.Track is { } track && !_trackMissing ? track.Name : "Pink noise";
 
     private int QPosition => (int)Math.Round(QScale.ToUnit(_bands[_selected].Q) * 1000);
 
@@ -292,7 +292,7 @@ else
         if (active is { AnsweredCount: 0 } && Training.ActiveRecord?.Device != setup.Device)
         {
             // The device changed before the first answer: draw questions for what it can play.
-            active = await Training.StartCorrectionAsync(active.Level, Training.CorrectionTrack);
+            active = await Training.StartCorrectionAsync(active.Level, Training.Track);
         }
 
         _session = active ?? await Training.StartCorrectionAsync(CorrectionCatalog.Level(Level ?? 1), track: null);
@@ -324,7 +324,7 @@ else
     private async Task<SourceSpec> SourceAsync()
     {
         _trackMissing = false;
-        if (Training.CorrectionTrack is not { } track)
+        if (Training.Track is not { } track)
         {
             return SourceSpec.PinkNoise;
         }
@@ -504,7 +504,7 @@ else
 
     private async Task RestartAsync(CorrectionLevel level)
     {
-        _session = await Training.StartCorrectionAsync(level, _trackMissing ? null : Training.CorrectionTrack);
+        _session = await Training.StartCorrectionAsync(level, _trackMissing ? null : Training.Track);
         LoadQuestion();
         await RunAsync(ApplyListenAsync);
     }

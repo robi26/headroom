@@ -21,6 +21,8 @@ public sealed record PlotMarker(double FrequencyHz, string Label, MarkerTone Ton
 /// <param name="ShowPrefix">Draw the prefix's curve and what is left after the user's bands.</param>
 /// <param name="LockGain">Dragging and arrow keys keep each band's gain.</param>
 /// <param name="LockQ">Wheel and Page Up/Down keep each band's Q.</param>
+/// <param name="FromSettings">Draw curves from the band settings, not the chain (when the chain holds something else).</param>
+/// <param name="Reference">A target drawn dashed in the reference colour, e.g. a hidden high-pass on reveal. Not in the chain.</param>
 public sealed record PlotOptions(
     bool Editable,
     bool ShowCurve,
@@ -33,7 +35,9 @@ public sealed record PlotOptions(
     IReadOnlyList<ProcessorSpec>? Prefix = null,
     bool ShowPrefix = false,
     bool LockGain = false,
-    bool LockQ = false)
+    bool LockQ = false,
+    bool FromSettings = false,
+    IReadOnlyList<ProcessorSpec>? Reference = null)
 {
     /// <summary>EQ playground: both spectra, each band's curve, the summed curve and draggable band nodes.</summary>
     public static PlotOptions Equaliser { get; } = new(Editable: true, ShowCurve: true, ShowA: true, ShowB: true);

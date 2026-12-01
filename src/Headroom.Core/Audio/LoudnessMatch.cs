@@ -26,7 +26,7 @@ public static class LoudnessMatch
             return 0;
         }
 
-        var filters = chain.Select(spec => Biquad.From(spec, SampleRate)).ToArray();
+        var filters = chain.SelectMany(spec => Biquad.Stages(spec, SampleRate)).ToArray();
         double dry = 0, wet = 0;
         for (var i = 0; i < Points; i++)
         {
@@ -61,9 +61,29 @@ public static class LoudnessMatch
 /// </summary>
 public readonly record struct Biquad(double B0, double B1, double B2, double A0, double A1, double A2)
 {
+    /// <summary>The biquads that make up <paramref name="spec"/>: two for the 24 dB/octave high-pass, one otherwise.</summary>
+    public static IReadOnlyList<Biquad> Stages(ProcessorSpec spec, double sampleRate)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        return spec.Kind == FilterKind.HighPass24
+            ? [.. HighPass.Butterworth4Qs.Select(q => HighPassStage(spec.FrequencyHz, q, sampleRate))]
+            : [From(spec, sampleRate)];
+    }
+
+    /// <summary>One biquad. Not for the 24 dB/octave high-pass, which has two: use <see cref="Stages"/>.</summary>
     public static Biquad From(ProcessorSpec spec, double sampleRate)
     {
         ArgumentNullException.ThrowIfNull(spec);
+        if (spec.Kind == FilterKind.HighPass24)
+        {
+            throw new ArgumentException("A 24 dB/octave high-pass has two stages; use Stages().", nameof(spec));
+        }
+
+        if (spec.Kind == FilterKind.HighPass)
+        {
+            return HighPassStage(spec.FrequencyHz, spec.Q, sampleRate);
+        }
+
         var a = Math.Pow(10, spec.GainDb / 40);
         var w0 = 2 * Math.PI * spec.FrequencyHz / sampleRate;
         var cos = Math.Cos(w0);
@@ -100,6 +120,14 @@ public readonly record struct Biquad(double B0, double B1, double B2, double A0,
                 return new Biquad(1 + (alpha * a), -2 * cos, 1 - (alpha * a), 1 + (alpha / a), -2 * cos, 1 - (alpha / a));
             }
         }
+    }
+
+    private static Biquad HighPassStage(double cornerHz, double q, double sampleRate)
+    {
+        var w0 = 2 * Math.PI * cornerHz / sampleRate;
+        var cos = Math.Cos(w0);
+        var alpha = Math.Sin(w0) / (2 * q);
+        return new Biquad((1 + cos) / 2, -(1 + cos), (1 + cos) / 2, 1 + alpha, -2 * cos, 1 - alpha);
     }
 
     /// <summary>Squared magnitude |H(f)|².</summary>

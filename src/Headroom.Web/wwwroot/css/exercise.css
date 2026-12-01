@@ -180,3 +180,4 @@
 .exercise-page .eqs dt { min-width: 7em; }
 .exercise-page .eqs dd { margin: 0; color: var(--text); font-size: var(--text-s); }
 .exercise-page .points-note { flex-basis: 100%; }
+.exercise-page .swatch-reference { height: 0; border-top: 2px dashed var(--a); }

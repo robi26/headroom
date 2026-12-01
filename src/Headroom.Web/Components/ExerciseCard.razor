@@ -1,0 +1,91 @@
+@using System.Globalization
+@using Headroom.Web.Storage
+
+@* One exercise on the Train page: its levels, optionally a source (pink noise or an own track), and Start. *@
+<section class="card exercise" aria-labelledby="@($"{_slug}-title")">
+    <div class="exercise-head">
+        <h3 id="@($"{_slug}-title")">@ExerciseCatalog.Name(Kind)</h3>
+        <p class="muted">@ExerciseCatalog.Description(Kind)</p>
+    </div>
+    <div class="levels" role="group" aria-label="@($"{ExerciseCatalog.Name(Kind)} level")">
+        @foreach (var level in Levels)
+        {
+            var l = level;
+            <button type="button" class="level" aria-pressed="@(l.Number == _level ? "true" : "false")" @onclick="() => _level = l.Number">
+                <span class="mono level-number">@l.Number</span>
+                <span class="level-text">@l.Summary</span>
+                @if (Best?.Invoke(l.Number) is { } best)
+                {
+                    <span class="mono best" title="Best complete session">@Percent(best)</span>
+                }
+            </button>
+        }
+    </div>
+    @if (Tracks is not null)
+    {
+        <label class="source" for="@($"{_slug}-source")">
+            <span class="label">Plays</span>
+            <select id="@($"{_slug}-source")" @bind="_trackId">
+                <option value="">Pink noise</option>
+                @foreach (var track in Tracks)
+                {
+                    <option value="@track.Id">@track.Name</option>
+                }
+            </select>
+        </label>
+        @if (Tracks.Count == 0)
+        {
+            <p class="muted small">To practise on your own music, for example a multitrack mix of a live show, add tracks in the <a href="explore/eq">EQ playground</a> (Source: Your track).</p>
+        }
+    }
+    <button type="button" id="@($"start-{_slug}")" class="btn primary" disabled="@(!Enabled)"
+            title="@(Enabled ? null : "Set your listening level first")" @onclick="StartAsync">Start level @_level</button>
+</section>
+
+@code {
+    /// <summary>A level as the card shows it.</summary>
+    public sealed record Choice(int Number, string Summary);
+
+    [Parameter, EditorRequired] public ExerciseKind Kind { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlyList<Choice> Levels { get; set; } = [];
+
+    /// <summary>Level selected when the card appears, e.g. the one of the last session.</summary>
+    [Parameter] public int InitialLevel { get; set; } = 1;
+
+    /// <summary>The user's tracks to offer as a source; null when the exercise has a fixed source.</summary>
+    [Parameter] public IReadOnlyList<TrackInfo>? Tracks { get; set; }
+
+    [Parameter] public Guid? InitialTrackId { get; set; }
+
+    /// <summary>Best accuracy per level number, or null when there is none.</summary>
+    [Parameter] public Func<int, double?>? Best { get; set; }
+
+    [Parameter] public bool Enabled { get; set; } = true;
+
+    /// <summary>Called with the level number and the chosen track (null for pink noise).</summary>
+    [Parameter] public EventCallback<(int Level, TrackInfo? Track)> OnStart { get; set; }
+
+    private string _slug = "";
+    private int _level = 1;
+    private string _trackId = "";
+    private bool _initialised;
+
+    protected override void OnParametersSet()
+    {
+        _slug = ExerciseCatalog.Slug(Kind);
+        if (_initialised)
+        {
+            return;
+        }
+
+        _initialised = true;
+        _level = Levels.Any(l => l.Number == InitialLevel) ? InitialLevel : Levels.FirstOrDefault()?.Number ?? 1;
+        _trackId = InitialTrackId is { } id && Tracks?.Any(t => t.Id == id) == true ? id.ToString() : "";
+    }
+
+    private Task StartAsync() =>
+        OnStart.InvokeAsync((_level, Tracks?.FirstOrDefault(t => t.Id.ToString() == _trackId)));
+
+    private static string Percent(double accuracy) => $"{Math.Round(accuracy * 100).ToString(CultureInfo.InvariantCulture)} %";
+}

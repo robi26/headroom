@@ -1,7 +1,7 @@
 # 0003. Audio engine boundary and processing chain
 
 - Status: Accepted
-- Amended by: [0011](0011-analyzer-and-engine-refinements.md)
+- Amended by: [0011](0011-analyzer-and-engine-refinements.md), [0013](0013-foh-focus-ring-out-and-high-pass.md)
 - Date: 2026-11-29
 
 ## Context

@@ -33,6 +33,14 @@ public sealed record SessionRecord(
 /// One answered question (ADR-0004: append-only, so a later merge of two devices is a union).
 /// It holds the question as well as the answer, so statistics never need to regenerate sessions.
 /// </summary>
+/// <summary>Any answered question as stored in the append-only results store (ADR-0004).</summary>
+public interface IAnswerRecord
+{
+    Guid Id { get; }
+
+    Guid SessionId { get; }
+}
+
 public sealed record ResultRecord(
     Guid Id,
     Guid SessionId,
@@ -49,7 +57,7 @@ public sealed record ResultRecord(
     int Points,
     int MaxPoints,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt) : IAnswerRecord
 {
     public static ResultRecord From(Guid sessionId, TrainingSession session, int index, DateTimeOffset now)
     {
@@ -95,7 +103,7 @@ public sealed record CorrectionResultRecord(
     int Points,
     int MaxPoints,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt) : IAnswerRecord
 {
     public static CorrectionResultRecord From(Guid sessionId, CorrectionSession session, int index, DateTimeOffset now)
     {
@@ -116,5 +124,62 @@ public sealed record CorrectionResultRecord(
             score.MaxPoints,
             now,
             now);
+    }
+}
+
+/// <summary>One ring (ADR-0013): where it rang, where the notch ended, and how fast it was pulled.</summary>
+public sealed record RingOutResultRecord(
+    Guid Id,
+    Guid SessionId,
+    ExerciseKind Kind,
+    int Level,
+    int QuestionIndex,
+    double RingHz,
+    ProcessorSpec Notch,
+    bool Pulled,
+    double? Seconds,
+    double OctavesOff,
+    int Points,
+    int MaxPoints,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt) : IAnswerRecord
+{
+    public static RingOutResultRecord From(Guid sessionId, RingOutSession session, int index, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var notch = session.NotchAt(index) ?? throw new InvalidOperationException($"Question {index + 1} is not answered.");
+        var score = session.ScoreAt(index)!;
+        return new RingOutResultRecord(
+            Guid.NewGuid(), sessionId, ExerciseKind.RingOut, session.Level.Number, index,
+            session.Questions[index].FrequencyHz, notch, score.Pulled,
+            score.Seconds is { } s ? Math.Round(s, 2) : null, Math.Round(score.OctavesOff, 3),
+            score.Points, score.MaxPoints, now, now);
+    }
+}
+
+/// <summary>One high-pass question (ADR-0013): the hidden and the user's corner.</summary>
+public sealed record HighPassResultRecord(
+    Guid Id,
+    Guid SessionId,
+    ExerciseKind Kind,
+    int Level,
+    int QuestionIndex,
+    ProcessorSpec Hidden,
+    ProcessorSpec Answer,
+    double OctavesOff,
+    int Points,
+    int MaxPoints,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt) : IAnswerRecord
+{
+    public static HighPassResultRecord From(Guid sessionId, HighPassSession session, int index, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var answer = session.AnswerAt(index) ?? throw new InvalidOperationException($"Question {index + 1} is not answered.");
+        var score = session.ScoreAt(index)!;
+        return new HighPassResultRecord(
+            Guid.NewGuid(), sessionId, ExerciseKind.HighPass, session.Level.Number, index,
+            session.Questions[index].Hidden, answer, Math.Round(score.OctavesOff, 3),
+            score.Points, score.MaxPoints, now, now);
     }
 }

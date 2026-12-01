@@ -15,7 +15,7 @@ public static class EqCurve
     public static double ResponseDb(IEnumerable<ProcessorSpec> chain, double hz)
     {
         ArgumentNullException.ThrowIfNull(chain);
-        return chain.Sum(spec => Biquad.From(spec, LoudnessMatch.SampleRate).MagnitudeDb(hz, LoudnessMatch.SampleRate));
+        return chain.SelectMany(spec => Biquad.Stages(spec, LoudnessMatch.SampleRate)).Sum(b => b.MagnitudeDb(hz, LoudnessMatch.SampleRate));
     }
 
     /// <summary>RMS of the chain's response in dB over the log-spaced grid: 0 for a flat chain.</summary>
@@ -27,7 +27,7 @@ public static class EqCurve
             return 0;
         }
 
-        var filters = chain.Select(spec => Biquad.From(spec, LoudnessMatch.SampleRate)).ToArray();
+        var filters = chain.SelectMany(spec => Biquad.Stages(spec, LoudnessMatch.SampleRate)).ToArray();
         var sum = 0.0;
         for (var i = 0; i < Points; i++)
         {

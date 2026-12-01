@@ -11,11 +11,9 @@ public sealed class JsProgressStore(IJSRuntime js) : IProgressStore, IAsyncDispo
     public async Task SaveSessionAsync(SessionRecord session) =>
         await (await _module.GetAsync()).InvokeVoidAsync("putSession", session);
 
-    public async Task AddResultAsync(ResultRecord result) =>
-        await (await _module.GetAsync()).InvokeVoidAsync("addResult", result);
-
-    public async Task AddCorrectionResultAsync(CorrectionResultRecord result) =>
-        await (await _module.GetAsync()).InvokeVoidAsync("addResult", result);
+    /// <summary>Passed as object, so the record is serialised with all fields of its actual type.</summary>
+    public async Task AddResultAsync(IAnswerRecord result) =>
+        await (await _module.GetAsync()).InvokeVoidAsync("addResult", (object)result);
 
     public async Task<IReadOnlyList<SessionRecord>> GetRecentSessionsAsync(int limit) =>
         await (await _module.GetAsync()).InvokeAsync<SessionRecord[]>("getRecentSessions", limit);

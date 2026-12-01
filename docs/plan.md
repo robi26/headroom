@@ -1,6 +1,6 @@
 # Headroom: project plan
 
-Headroom is a web app for learning and testing audio technician skills. It has two equal modes (ADR-0009):
+Headroom is a web app for learning and testing audio technician skills, aimed at **front-of-house (FOH) live sound engineers** (ADR-0013). It has two equal modes (ADR-0009):
 
 - **Explore**: play with every setting and see and hear what each parameter does, with live visualizations and guided experiments.
 - **Train**: scored exercises and tests with a difficulty ladder and progress statistics.
@@ -27,6 +27,12 @@ It starts with frequencies and EQ; compressors come later. Decisions are recorde
 - Sessions and answers in IndexedDB (schema v2: `sessions`, append-only `results`, ADR-0004); a browser that refuses storage still trains, with a notice.
 - Result reveal with both spectra, the applied curve and markers for the right band and the answer; "Open in Explore" loads the exact EQ or tone, with a link back to the session. Keyboard shortcuts: Space, S/A/B, 1–0, ↑/↓, Enter.
 - Still open: bundled clips with manifest and credits page (ADR-0006), waiting for licensed material.
+
+### FOH exercises (ADR-0013, started after M2)
+- **Ring out**: a feedback-like ring builds up after Play; sweep a narrow console notch onto it and pull it fast. Scored by time; levels from a clear ring to quiet starts over 125 Hz–8 kHz.
+- **High-pass**: match a hidden console HPF (12 or 24 dB/octave) by ear. Scored by the corner error in octaves.
+- Train page grouped into "At the console" and "Ear basics".
+- Next candidates: vocal and instrument clips (licensed, ADR-0006), two rings at once, GEQ for wedges and system tuning, delay/time alignment, vocal compression.
 
 ### M3: A/B, EQ matching, own tracks
 - **A/B** exercise with loudness matching; **EQ matching** with curve-difference scoring. *Started early as EQ correction (ADR-0012):* a hidden EQ changes pink noise or an own track, the user sets an EQ that undoes it and then sees both; 5 levels from "1 bell, find the frequency" to "shelf and bell", scored by the remaining curve error relative to the hidden EQ. The matching variant can follow as a mode.

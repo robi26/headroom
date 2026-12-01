@@ -42,6 +42,21 @@ public sealed class FakeAudioEngine : IAudioEngine
 
     public double LevelMatchDb { get; private set; }
 
+    /// <summary>The ring that sounds, or null.</summary>
+    public RingSpec? Ring { get; private set; }
+
+    public ValueTask StartRingAsync(RingSpec ring)
+    {
+        Ring = ring;
+        return Record($"ring:{Num(ring.FrequencyHz)}");
+    }
+
+    public ValueTask StopRingAsync()
+    {
+        Ring = null;
+        return Record("ring-stop");
+    }
+
     public ValueTask SetLevelMatchAsync(double pathBGainDb)
     {
         LevelMatchDb = pathBGainDb;

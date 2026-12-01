@@ -192,6 +192,23 @@ describe('AudioEngine graph and controls', () => {
     expect(ctx.biquads.filter((b) => b.connections.length > 0)).toHaveLength(1);
   });
 
+  it('builds a 24 dB/oct high-pass from two Butterworth stages with Q in dB', async () => {
+    await engine.prepare();
+    engine.setChain([
+      { kind: 'highpass24', frequencyHz: 120, gainDb: 0, q: 0.71 },
+      { kind: 'highpass', frequencyHz: 80, gainDb: 5, q: 0.7071 },
+    ]);
+
+    expect(ctx.biquads.map((b) => b.type)).toEqual(['highpass', 'highpass', 'highpass']);
+    expect(ctx.biquads.map((b) => Math.round(b.Q.value * 100) / 100)).toEqual([
+      Math.round(20 * Math.log10(0.5412) * 100) / 100,
+      Math.round(20 * Math.log10(1.3066) * 100) / 100,
+      Math.round(20 * Math.log10(0.7071) * 100) / 100,
+    ]);
+    expect(ctx.biquads.map((b) => b.frequency.value)).toEqual([120, 120, 80]);
+    expect(ctx.biquads[2]!.gain.value).toBe(0);
+  });
+
   it('glides the output level and clamps it', async () => {
     await engine.start();
     engine.setOutputLevel(-12);
@@ -332,5 +349,50 @@ describe('graph sample rate', () => {
   it('is the rate .NET computes loudness matching at', () => {
     const match = loudnessMatchCs.match(/public const double SampleRate = (\d+);/);
     expect(Number(match?.[1])).toBe(GRAPH_SAMPLE_RATE);
+  });
+});
+
+describe('feedback ring', () => {
+  let ctx: FakeAudioContext;
+  let engine: AudioEngine;
+
+  beforeEach(async () => {
+    ctx = new FakeAudioContext();
+    engine = new AudioEngine({ createContext: () => ctx as unknown as AudioContext });
+    await engine.start();
+  });
+
+  const ring = { frequencyHz: 1600, delaySeconds: 2, startDb: -30, growDbPerSecond: 2, maxDb: -10 };
+
+  it('fades in after the delay, grows to its maximum and runs through path B', () => {
+    ctx.currentTime = 1;
+    engine.startRing(ring);
+
+    const osc = ctx.sources.at(-1) as unknown as { frequency: { value: number }; startedAt: number; connections: { gain: { events: unknown[] }; connections: unknown[] }[] };
+    expect(osc.frequency.value).toBe(1600);
+    expect(osc.startedAt).toBe(3);
+    const gain = osc.connections[0]!;
+    expect(gain.gain.events).toEqual([
+      { kind: 'set', value: 0, time: 3 },
+      { kind: 'linear', value: dbToGain(-30), time: 3.05 },
+      { kind: 'exponential', value: dbToGain(-10), time: 3.05 + 10 },
+    ]);
+    // Into the input node, which feeds both paths and the chain of B.
+    expect(gain.connections).toHaveLength(1);
+    expect(engine.isRinging).toBe(true);
+  });
+
+  it('dies away when stopped, and stops with playback', () => {
+    engine.startRing(ring);
+    const osc = ctx.sources.at(-1) as unknown as { stoppedAt: number | null };
+    ctx.currentTime = 5;
+    engine.stopRing(0.3);
+    expect(osc.stoppedAt).toBeCloseTo(5.9, 9);
+    expect(engine.isRinging).toBe(false);
+
+    engine.play();
+    engine.startRing(ring);
+    engine.stop();
+    expect(engine.isRinging).toBe(false);
   });
 });

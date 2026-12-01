@@ -56,9 +56,18 @@ export function formatDb(db: number): string {
   return `${sign}${Math.abs(db).toFixed(1)} dB`;
 }
 
-const KIND_NAMES: Record<FilterKind, string> = { peaking: 'Bell', lowshelf: 'Low shelf', highshelf: 'High shelf' };
+const KIND_NAMES: Record<FilterKind, string> = {
+  peaking: 'Bell',
+  lowshelf: 'Low shelf',
+  highshelf: 'High shelf',
+  highpass: 'High-pass 12 dB/oct',
+  highpass24: 'High-pass 24 dB/oct',
+};
 
 export function describeBand(index: number, band: ProcessorSpec): string {
+  if (band.kind === 'highpass' || band.kind === 'highpass24') {
+    return `Band ${index + 1}, ${KIND_NAMES[band.kind]}, ${formatHz(band.frequencyHz)}`;
+  }
   const q = band.kind === 'peaking' ? `, Q ${band.q.toFixed(2)}` : '';
   return `Band ${index + 1}, ${KIND_NAMES[band.kind]}, ${formatHz(band.frequencyHz)}, ${formatDb(band.gainDb)}${q}`;
 }
