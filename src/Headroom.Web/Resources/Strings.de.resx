@@ -14,7 +14,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="Back.ToSession" xml:space="preserve">
-    <value>Zurück zu deiner Session {0} (Frage {1} von {2})</value>
+    <value>Zurück zu deiner Session «{0}» (Frage {1} von {2})</value>
   </data>
   <data name="Card.Best" xml:space="preserve">
     <value>Beste abgeschlossene Session</value>
@@ -65,7 +65,7 @@
     <value>{0} von {1}</value>
   </data>
   <data name="Correction.AverageLine" xml:space="preserve">
-    <value>Im Schnitt {0} übrig von {1} pro Frage.</value>
+    <value>Im Schnitt {0} Restfehler pro Frage, vorher {1}.</value>
   </data>
   <data name="Correction.Before" xml:space="preserve">
     <value>Vor deinem EQ</value>
@@ -104,10 +104,10 @@
     <value>Die ideale Korrektur ist das umgekehrte Gain bei derselben Frequenz.</value>
   </data>
   <data name="Correction.LeftOver" xml:space="preserve">
-    <value>Übrig</value>
+    <value>Restfehler</value>
   </data>
   <data name="Correction.ListenHint" xml:space="preserve">
-    <value>Schalt zwischen Verändert und Korrigiert um: Die gelbe Fläche ist, was dein EQ nicht behoben hat. Wo sie über null steigt, ist noch zu viel da, wo sie absinkt, zu wenig.</value>
+    <value>Schalt zwischen «Verändert» und «Korrigiert» um: Die gelbe Fläche ist, was dein EQ nicht behoben hat. Wo sie über null steigt, ist noch zu viel da, wo sie absinkt, zu wenig.</value>
   </data>
   <data name="Correction.ListenTo" xml:space="preserve">
     <value>Hören</value>
@@ -131,7 +131,7 @@
     <value>Meinen EQ zurücksetzen</value>
   </data>
   <data name="Correction.Set" xml:space="preserve">
-    <value>(fix)</value>
+    <value>(vorgegeben)</value>
   </data>
   <data name="Correction.Shortcut123" xml:space="preserve">
     <value>Original / verändert / korrigiert</value>
@@ -174,6 +174,9 @@
   </data>
   <data name="Eq.BandCurves" xml:space="preserve">
     <value>Bandkurven</value>
+  </data>
+  <data name="Eq.Bands" xml:space="preserve">
+    <value>Bänder</value>
   </data>
   <data name="Eq.Bandwidth" xml:space="preserve">
     <value>Bandbreite</value>
@@ -245,7 +248,7 @@
     <value>Steilheit</value>
   </data>
   <data name="Eq.Smoothing" xml:space="preserve">
-    <value>Bänder</value>
+    <value>Auflösung</value>
   </data>
   <data name="Eq.Source" xml:space="preserve">
     <value>Quelle</value>
@@ -266,7 +269,7 @@
     <value>1/6 Oktave</value>
   </data>
   <data name="Exercise.Again" xml:space="preserve">
-    <value>Nochmals Level {0}</value>
+    <value>Level {0} nochmals</value>
   </data>
   <data name="Exercise.AnswerBoost" xml:space="preserve">
     <value>Boost bei {0}</value>
@@ -347,7 +350,7 @@
     <value>Level {0} · {1}</value>
   </data>
   <data name="Exercise.LevelMatched" xml:space="preserve">
-    <value>Pegelangeglichen</value>
+    <value>Pegel angeglichen</value>
   </data>
   <data name="Exercise.LevelMatchedTitle" xml:space="preserve">
     <value>Pfad B wird leiser oder lauter gemacht, damit A und B gleich laut sind: Hör auf den Klang, nicht auf den Pegel.</value>
@@ -392,7 +395,7 @@
     <value>1 Band daneben</value>
   </data>
   <data name="Exercise.OpenInExplore" xml:space="preserve">
-    <value>Unter Entdecken öffnen</value>
+    <value>In «Entdecken» öffnen</value>
   </data>
   <data name="Exercise.OrPressEnter" xml:space="preserve">
     <value>oder drück &lt;kbd&gt;Enter&lt;/kbd&gt;</value>
@@ -413,7 +416,7 @@
     <value>Punkte</value>
   </data>
   <data name="Exercise.Practise" xml:space="preserve">
-    <value>Übe das unter Entdecken</value>
+    <value>In «Entdecken» üben</value>
   </data>
   <data name="Exercise.PractiseEq" xml:space="preserve">
     <value>Der Playground öffnet mit diesem EQ auf Pink Noise. Schieb die Bell zwischen {0} und {1} hin und her und hör, was sich ändert; schalt dann zurück auf A.</value>
@@ -494,7 +497,7 @@
     <value>Ein Band eines EQ ist auf Pink Noise angehoben oder abgesenkt. Vergleich mit dem Original und nenne das Band.</value>
   </data>
   <data name="Exercise.eq-band.Name" xml:space="preserve">
-    <value>EQ Boost/Cut erkennen</value>
+    <value>EQ-Boost/Cut erkennen</value>
   </data>
   <data name="Exercise.eq-correction.Description" xml:space="preserve">
     <value>Ein versteckter EQ hat den Sound verändert. Stell deinen eigenen EQ so ein, bis es wieder wie das Original klingt, und sieh dann, wie nah du gekommen bist.</value>
@@ -515,10 +518,10 @@
     <value>High-Pass</value>
   </data>
   <data name="Exercise.ring-out.Description" xml:space="preserve">
-    <value>Ein Ton baut sich auf wie Feedback über einen Wedge oder die PA. Fahr eine schmale Notch darauf und zieh ihn raus, bevor er überhandnimmt.</value>
+    <value>Ein Feedback baut sich auf, wie über einen Wedge oder die PA. Finde die Frequenz nach Gehör, stell die Notch darauf und zieh sie raus, bevor es überhandnimmt.</value>
   </data>
   <data name="Exercise.ring-out.Name" xml:space="preserve">
-    <value>Ring out</value>
+    <value>Feedback eliminieren</value>
   </data>
   <data name="Experiment.Finish" xml:space="preserve">
     <value>Fertig</value>
@@ -593,7 +596,7 @@
     <value>Meinen HPF prüfen</value>
   </data>
   <data name="Hpf.HiddenNote" xml:space="preserve">
-    <value>Dein HPF startet ganz unten, wie am Pult, wenn du ihn einschaltest. Fahr ihn hoch, bis «Deiner» wie die Referenz klingt; schalt auf Original, um zu hören, was beide wegnehmen.</value>
+    <value>Dein HPF startet ganz unten, wie am Pult, wenn du ihn einschaltest. Fahr ihn hoch, bis «Dein HPF» wie die Referenz klingt; schalt auf «Original», um zu hören, was beide wegnehmen.</value>
   </data>
   <data name="Hpf.ListenHint" xml:space="preserve">
     <value>Hör auf den Bass und darauf, wie voll der Sound ist, nicht auf den Pegel.</value>
@@ -602,13 +605,13 @@
     <value>Getroffen</value>
   </data>
   <data name="Hpf.OffBy" xml:space="preserve">
-    <value>Daneben um</value>
+    <value>Abweichung</value>
   </data>
   <data name="Hpf.OriginalDetail" xml:space="preserve">
     <value>Ohne High-Pass</value>
   </data>
   <data name="Hpf.PointsNote" xml:space="preserve">
-    <value>Volle Punkte innerhalb von {0}; keine ab einer Oktave daneben.</value>
+    <value>Volle Punkte innerhalb von {0}; keine ab {1} daneben.</value>
   </data>
   <data name="Hpf.PractiseText" xml:space="preserve">
     <value>Schalt zwischen Original und Referenz um: Unterhalb der Eckfrequenz verschwinden zuerst Rumpeln und Dröhnen, dann der Körper des Sounds. Fahr am Soundcheck den HPF einer Stimme hoch, bis sie dünn wird, und geh dann ein wenig zurück.</value>
@@ -626,7 +629,7 @@
     <value>Der Referenz-HPF lag bei {0}, deiner bei {1}, beide mit {2}.</value>
   </data>
   <data name="Hpf.Shortcut123" xml:space="preserve">
-    <value>Original / Referenz / deiner</value>
+    <value>Original / Referenz / dein HPF</value>
   </data>
   <data name="Hpf.Slope.HighPass" xml:space="preserve">
     <value>12 dB/Okt.</value>
@@ -644,13 +647,13 @@
     <value>Dein HPF ({0})</value>
   </data>
   <data name="Hpf.YourHpfs" xml:space="preserve">
-    <value>Deine High-Pässe</value>
+    <value>Deine HPF-Einstellungen</value>
   </data>
   <data name="Hpf.YourRegion" xml:space="preserve">
     <value>Dein High-Pass</value>
   </data>
   <data name="Hpf.Yours" xml:space="preserve">
-    <value>Deiner</value>
+    <value>Dein HPF</value>
   </data>
   <data name="Hpf.YoursDetail" xml:space="preserve">
     <value>Mit deinem HPF</value>
@@ -662,7 +665,7 @@
     <value>Sprache</value>
   </data>
   <data name="Layout.LanguageConfirm" xml:space="preserve">
-    <value>Beim Wechsel der Sprache wird die Seite neu geladen und deine Session {0} beendet. Deine bisherigen Antworten bleiben gespeichert.</value>
+    <value>Beim Wechsel der Sprache wird die Seite neu geladen und deine Session «{0}» beendet. Deine bisherigen Antworten bleiben gespeichert.</value>
   </data>
   <data name="Layout.LanguageSwitch" xml:space="preserve">
     <value>Zu {0} wechseln</value>
@@ -716,16 +719,19 @@
     <value>12 dB/Okt. · 50–400 Hz</value>
   </data>
   <data name="Level.high-pass.3" xml:space="preserve">
-    <value>24 dB/Okt. · 60–250 Hz, auf 1/12 Oktave genau</value>
+    <value>24 dB/Okt. · 50–400 Hz, auf 1/12 Oktave genau</value>
   </data>
   <data name="Level.ring-out.1" xml:space="preserve">
-    <value>Deutlicher Ton · 250 Hz–4 kHz</value>
+    <value>Deutliches Feedback · 250 Hz–4 kHz · ±1/4 Okt.</value>
   </data>
   <data name="Level.ring-out.2" xml:space="preserve">
-    <value>Leiser Beginn · 250 Hz–4 kHz</value>
+    <value>Deutliches Feedback · 250 Hz–4 kHz · ±1/6 Okt.</value>
   </data>
   <data name="Level.ring-out.3" xml:space="preserve">
-    <value>Leiser Beginn · 125 Hz–8 kHz</value>
+    <value>Leiser Beginn · 125 Hz–8 kHz · ±1/6 Okt.</value>
+  </data>
+  <data name="Level.ring-out.4" xml:space="preserve">
+    <value>Leiser Beginn · 125 Hz–8 kHz · ±1/12 Okt.</value>
   </data>
   <data name="Marker.Answer" xml:space="preserve">
     <value>Lösung · {0}</value>
@@ -733,11 +739,14 @@
   <data name="Marker.AnswerAndYou" xml:space="preserve">
     <value>Lösung · {0} · du</value>
   </data>
+  <data name="Marker.Cut" xml:space="preserve">
+    <value>Cut · {0}</value>
+  </data>
   <data name="Marker.Reference" xml:space="preserve">
     <value>Referenz · {0}</value>
   </data>
   <data name="Marker.Ring" xml:space="preserve">
-    <value>Ring · {0}</value>
+    <value>Feedback · {0}</value>
   </data>
   <data name="Marker.You" xml:space="preserve">
     <value>Du · {0}</value>
@@ -794,7 +803,7 @@
     <value>Der Analyzer konnte nicht starten: {0}</value>
   </data>
   <data name="Practise.Label" xml:space="preserve">
-    <value>Hör darauf</value>
+    <value>Hinhören</value>
   </data>
   <data name="Practise.Region" xml:space="preserve">
     <value>Worauf du hören kannst</value>
@@ -824,28 +833,43 @@
     <value>{0} darunter</value>
   </data>
   <data name="Ring.BothRegion" xml:space="preserve">
-    <value>Der Ring und deine Notch</value>
+    <value>Das Feedback und deine Notch</value>
+  </data>
+  <data name="Ring.Cut" xml:space="preserve">
+    <value>Cut bei {0}</value>
+  </data>
+  <data name="Ring.CutsLeft.One" xml:space="preserve">
+    <value>Noch 1 Cut</value>
+  </data>
+  <data name="Ring.CutsLeft.Other" xml:space="preserve">
+    <value>Noch {0} Cuts</value>
   </data>
   <data name="Ring.GiveUp" xml:space="preserve">
     <value>Aufgeben</value>
   </data>
   <data name="Ring.HearAgain" xml:space="preserve">
-    <value>Den Ring nochmals hören</value>
+    <value>Das Feedback nochmals hören</value>
   </data>
   <data name="Ring.HiddenNote" xml:space="preserve">
-    <value>Kein Analyzer, wie bei einem Wedge, der mitten im Song zu klingeln beginnt: Finde es nach Gehör. Zieh die Notch, nimm den Regler, oder fokussiere den Punkt und nimm ← → (Shift für grössere Schritte).</value>
+    <value>Kein Analyzer, wie bei einem Wedge, der mitten im Song zu pfeifen beginnt: Finde die Frequenz nach Gehör. Stell die Notch ein (ziehen, Regler oder ← →) und zieh sie dann mit dem Knopf oder Enter raus. Solange du nicht ziehst, bewirkt das Verschieben nichts.</value>
   </data>
   <data name="Ring.Keys" xml:space="preserve">
-    <value>Pfeiltasten auf dem Notch-Punkt: &lt;kbd&gt;←&lt;/kbd&gt; &lt;kbd&gt;→&lt;/kbd&gt; fahren, &lt;kbd&gt;Shift&lt;/kbd&gt; für grössere Schritte</value>
+    <value>Pfeiltasten auf dem Notch-Punkt: &lt;kbd&gt;←&lt;/kbd&gt; &lt;kbd&gt;→&lt;/kbd&gt; verschieben, &lt;kbd&gt;Shift&lt;/kbd&gt; grössere Schritte; &lt;kbd&gt;Enter&lt;/kbd&gt; rausziehen</value>
   </data>
   <data name="Ring.Missed" xml:space="preserve">
     <value>Verpasst</value>
+  </data>
+  <data name="Ring.MissedCut" xml:space="preserve">
+    <value>Bei {0} pfeift es noch weiter. {1}.</value>
+  </data>
+  <data name="Ring.MissedCutsRow" xml:space="preserve">
+    <value>Cuts daneben · {0}</value>
   </data>
   <data name="Ring.MissedShort" xml:space="preserve">
     <value>verpasst</value>
   </data>
   <data name="Ring.Next" xml:space="preserve">
-    <value>Nächster Ring</value>
+    <value>Nächstes Feedback</value>
   </data>
   <data name="Ring.NotchFrequency" xml:space="preserve">
     <value>Notch-Frequenz</value>
@@ -854,55 +878,58 @@
     <value>Deine Notch ({0}, Q {1})</value>
   </data>
   <data name="Ring.PointsNote" xml:space="preserve">
-    <value>Volle Punkte innerhalb von {0}, danach alle {1} einen Punkt weniger. Ein Ring gilt als gezogen, sobald deine Notch ihn um {2} dB absenkt.</value>
+    <value>Volle Punkte innerhalb von {0}, danach alle {1} einen Punkt weniger, und {2} weniger für jeden Cut daneben. Ein Cut innerhalb von {3} um das Feedback zieht es raus; nach {4} Cuts daneben gilt es als verpasst.</value>
   </data>
   <data name="Ring.PractiseText" xml:space="preserve">
-    <value>Spiel den Ring nochmals ab und vergleich ihn mit einem Ton, den du kennst, zum Beispiel dem {0}-Band im Tongenerator. Techniker lernen die typischen Feedback-Frequenzen ihrer Wedges und Räume nach Gehör.</value>
+    <value>Spiel das Feedback nochmals ab und vergleich es mit einem Ton, den du kennst, zum Beispiel dem {0}-Band im Tongenerator. Techniker lernen die typischen Feedback-Frequenzen ihrer Wedges und Räume nach Gehör.</value>
   </data>
   <data name="Ring.Pulled" xml:space="preserve">
-    <value>{0} von {1} Rings gezogen.</value>
+    <value>{0} von {1} Feedbacks rausgezogen.</value>
   </data>
   <data name="Ring.PulledAvg" xml:space="preserve">
-    <value>{0} von {1} Rings gezogen, im Schnitt in {2}.</value>
+    <value>{0} von {1} Feedbacks rausgezogen, im Schnitt in {2}.</value>
   </data>
   <data name="Ring.PulledIn" xml:space="preserve">
-    <value>Gezogen in {0}</value>
+    <value>Rausgezogen in {0}</value>
   </data>
   <data name="Ring.ResultMissed" xml:space="preserve">
-    <value>Der Ring lag bei {0}. Deine Notch endete bei {1}: {2}.</value>
+    <value>Das Feedback lag bei {0}. Deine Notch stand bei {1}: {2}.</value>
   </data>
   <data name="Ring.ResultPulled" xml:space="preserve">
-    <value>Der Ring lag bei {0}. Deine Notch sass bei {1}: {2}.</value>
+    <value>Das Feedback lag bei {0}. Dein Cut bei {1}: {2}.</value>
   </data>
   <data name="Ring.RightOn" xml:space="preserve">
     <value>genau drauf</value>
   </data>
   <data name="Ring.Ring" xml:space="preserve">
-    <value>Ring</value>
+    <value>Feedback</value>
   </data>
   <data name="Ring.RingOf" xml:space="preserve">
-    <value>Ring {0} von {1}</value>
+    <value>Feedback {0} von {1}</value>
   </data>
   <data name="Ring.StatusAnswered" xml:space="preserve">
-    <value>{0}. Spiel den Ring nochmals ab, um zu vergleichen.</value>
+    <value>{0}. Spiel das Feedback nochmals ab, um zu vergleichen.</value>
   </data>
   <data name="Ring.StatusIdle" xml:space="preserve">
-    <value>{0}. Drück auf Abspielen: Innert weniger Sekunden baut sich ein Ring auf.</value>
+    <value>{0}. Drück auf Abspielen: Innert weniger Sekunden baut sich ein Feedback auf.</value>
   </data>
   <data name="Ring.StatusPlaying" xml:space="preserve">
-    <value>{0} läuft. Hör auf den Ring und zieh ihn raus.</value>
+    <value>{0} läuft. Hör auf das Feedback, stell die Notch darauf und zieh es raus.</value>
   </data>
   <data name="Ring.SummaryHigh" xml:space="preserve">
-    <value>{0} %: schnelle Hände, bereit fürs nächste Level</value>
+    <value>{0} %: schnelle Ohren, bereit fürs nächste Level</value>
   </data>
   <data name="Ring.SummaryLow" xml:space="preserve">
     <value>{0} %: üb weiter; der Tongenerator hilft dir zu lernen, wo die Frequenzen liegen</value>
   </data>
   <data name="Ring.ThisRing" xml:space="preserve">
-    <value>Dieser Ring</value>
+    <value>Dieses Feedback</value>
   </data>
   <data name="Ring.Time" xml:space="preserve">
     <value>Zeit</value>
+  </data>
+  <data name="Ring.TooEarly" xml:space="preserve">
+    <value>Da pfiff noch nichts. {0}.</value>
   </data>
   <data name="Ring.WhereLeft" xml:space="preserve">
     <value>Dort, wo du sie gelassen hast</value>
@@ -917,7 +944,7 @@
     <value>Deine Notch</value>
   </data>
   <data name="Ring.YourRings" xml:space="preserve">
-    <value>Deine Rings</value>
+    <value>Deine Feedbacks</value>
   </data>
   <data name="Setup.DeviceQuestion" xml:space="preserve">
     <value>Worüber hörst du?</value>
@@ -1031,7 +1058,7 @@
     <value>Tongenerator</value>
   </data>
   <data name="Tone.TryThis" xml:space="preserve">
-    <value>Probier das</value>
+    <value>Probier mal</value>
   </data>
   <data name="Tone.Wavelength" xml:space="preserve">
     <value>Wellenlänge in Luft</value>

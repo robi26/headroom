@@ -29,8 +29,9 @@ It starts with frequencies and EQ; compressors come later. Decisions are recorde
 - Still open: bundled clips with manifest and credits page (ADR-0006), waiting for licensed material.
 
 ### FOH exercises (ADR-0013, started after M2)
-- **Ring out**: a feedback-like ring builds up after Play; sweep a narrow console notch onto it and pull it fast. Scored by time; levels from a clear ring to quiet starts over 125 Hz–8 kHz.
-- **High-pass**: match a hidden console HPF (12 or 24 dB/octave) by ear. Scored by the corner error in octaves.
+- **Ring out**: a feedback-like ring builds up after Play; set a console notch's frequency by ear, then cut. Only committed cuts count (sweeping finds nothing), 3 cuts allowed, 4 points per missed cut; scored by time minus misses; tolerance from ±1/4 to ±1/12 octave.
+- **High-pass**: match a hidden console HPF (12 or 24 dB/octave) by ear. Scored by the corner error in octaves (no points from 1/2 octave off).
+- Guards: no level meter while a question is open; `ChanceLevelTests` keeps blind strategies at or below a quarter of the points.
 - Train page grouped into "At the console" and "Ear basics".
 - Next candidates: vocal and instrument clips (licensed, ADR-0006), two rings at once, GEQ for wedges and system tuning, delay/time alignment, vocal compression.
 

@@ -340,32 +340,33 @@ try {
   await screenshot('correction-result');
   await click('#exercise-play');
 
-  // 8. Ring out: a ring builds up after Play; sweep the notch onto it with the arrow keys, like a person would
+  // 8. Ring out: a ring builds up after Play. Sweeping the notch must not find it (only a committed
+  //    cut counts); three cuts far off end it as missed, and the reveal marks the ring and the cuts.
   await go('/train');
   await click('#start-ring-out');
-  const notchStart = await waitFor('notch', () => exec("const n = document.querySelector('.hr-plot__node'); return n && n.getAttribute('aria-valuetext');"));
+  await waitFor('notch', () => exec("return !!document.querySelector('.hr-plot__node')"));
   await click('#exercise-play');
   await sleep(4000); // the ring starts 1.5-3.5 s after Play
-  // The notch starts at a random place at least two octaves from the ring (level 1 rings are within
-  // 250 Hz-4 kHz). Sweep in 1/24-octave steps towards the middle, and turn round at the edge of that range.
-  const hzOf = (t) => { const m = t.match(/([\d.]+) (k?)Hz/); return m ? Number(m[1]) * (m[2] ? 1000 : 1) : NaN; };
-  const notchHz = async () => hzOf(await exec("return document.querySelector('.hr-plot__node').getAttribute('aria-valuetext')"));
-  let left = hzOf(notchStart) > 1000;
   await exec("document.querySelector('.hr-plot__node').focus()");
-  let ringVerdict = null;
-  for (let i = 0; i < 120 && !ringVerdict; i++) {
-    await keys('.hr-plot__node', (left ? '\uE012' : '\uE014').repeat(6)); // ArrowLeft : ArrowRight
-    await sleep(80);
-    ringVerdict = await text('#verdict-title');
-    const hz = ringVerdict ? 0 : await notchHz();
-    if (left && hz < 230) left = false;
-    else if (!left && hz > 4400) left = true;
+  // Timing budget: the sweep and the cuts below must finish within the ring's 30 s timeout (a few
+  // seconds today), or the cuts would land on an already missed question.
+  for (const key of ['\uE012', '\uE014']) { // all the way left, then all the way right (1/24 octave per step)
+    for (let i = 0; i < 25; i++) await keys('.hr-plot__node', key.repeat(8));
   }
-  check('ring out: sweeping the notch onto the ring pulls it', String(ringVerdict).startsWith('Pulled'), { notchStart, ringVerdict });
+  await sleep(300);
+  check('ring out: sweeping the notch across the spectrum answers nothing', !(await text('#verdict-title')), await text('#verdict-title'));
+  await exec("const s = document.getElementById('notch-freq'); s.value = '0'; s.dispatchEvent(new Event('input', { bubbles: true }))");
+  await waitFor('notch at 20 Hz', () => exec("return document.querySelector('.hr-plot__node').getAttribute('aria-valuetext').includes(' 20 Hz')"));
+  for (let i = 0; i < 3; i++) {
+    await click('#cut');
+    await sleep(150);
+  }
+  const ringVerdict = await waitFor('ring verdict', () => text('#verdict-title'));
+  check('ring out: three cuts off the ring end it as missed', ringVerdict === 'Missed', ringVerdict);
   await sleep(800);
-  check('ring out: the result shows the spectrum, the notch and the ring marker',
-    (await canvasInk()) > 1000 && (await exec("return [...document.querySelectorAll('.hr-plot__marker')].some((m) => m.textContent.startsWith('Ring'))")),
-    await canvasInk());
+  const ringMarkers = await exec("return [...document.querySelectorAll('.hr-plot__marker')].map((m) => m.textContent)");
+  check('ring out: the result marks the ring and the cuts', ringMarkers.some((m) => m.startsWith('Ring')) && ringMarkers.filter((m) => m.startsWith('Cut')).length >= 1, ringMarkers);
+  check('ring out: the result shows the spectrum', (await canvasInk()) > 1000, await canvasInk());
   await screenshot('ring-out-result');
   check('ring out: no Blazor error', !(await blazorError()));
   await click('#exercise-play');
@@ -410,8 +411,8 @@ try {
   });
   check('german: the guided experiments come from the German file', deExperiment.includes('Was Q bewirkt'), deExperiment);
   await go('/train/ring-out');
-  const deRing = await waitFor('German ring out', async () => { const t = await text('h1'); return t && t.startsWith('Ring') ? t : null; });
-  check('german: still German after a full page load', deRing.startsWith('Ring 1 von'), deRing);
+  const deRing = await waitFor('German ring out', async () => { const t = await text('h1'); return t && (t.startsWith('Feedback') || t.startsWith('Ring')) ? t : null; });
+  check('german: still German after a full page load', deRing.startsWith('Feedback 1 von'), deRing);
   const deInk = await waitFor('German plot', async () => { const ink = await canvasInk(); return ink > 0 ? ink : null; }, 8000).catch(() => canvasInk());
   check('german: the plot with the notch is drawn', deInk > 0, deInk);
   await screenshot('ring-out-de');
@@ -419,7 +420,7 @@ try {
   await switchLanguage('en');
   // A ring-out session is running here: the switch asks first, since the reload ends it.
   const confirmText = await waitFor('language confirmation', () => text('.language-confirm'));
-  check('german: switching during a session asks first', confirmText.includes('Ring out'), confirmText);
+  check('german: switching during a session asks first', confirmText.includes('«Feedback eliminieren»'), confirmText);
   await click('#language-confirm');
   const enHeading = await waitFor('English again', async () => { const t = await text('h1'); return t && t.startsWith('Ring 1 of') ? t : null; });
   check('german: switching back to English works', true, enHeading);

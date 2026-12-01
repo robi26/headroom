@@ -127,7 +127,8 @@ public sealed record CorrectionResultRecord(
     }
 }
 
-/// <summary>One ring (ADR-0013): where it rang, where the notch ended, and how fast it was pulled.</summary>
+/// <summary>One ring (ADR-0013): where it rang, every cut, and how fast it was pulled.</summary>
+/// <param name="Cuts">Frequencies cut, in order; the last one hit when <paramref name="Pulled"/>. Null in records stored before cuts were recorded.</param>
 public sealed record RingOutResultRecord(
     Guid Id,
     Guid SessionId,
@@ -139,6 +140,7 @@ public sealed record RingOutResultRecord(
     bool Pulled,
     double? Seconds,
     double OctavesOff,
+    IReadOnlyList<double>? Cuts,
     int Points,
     int MaxPoints,
     DateTimeOffset CreatedAt,
@@ -153,7 +155,7 @@ public sealed record RingOutResultRecord(
             Guid.NewGuid(), sessionId, ExerciseKind.RingOut, session.Level.Number, index,
             session.Questions[index].FrequencyHz, notch, score.Pulled,
             score.Seconds is { } s ? Math.Round(s, 2) : null, Math.Round(score.OctavesOff, 3),
-            score.Points, score.MaxPoints, now, now);
+            [.. session.CutsAt(index)], score.Points, score.MaxPoints, now, now);
     }
 }
 

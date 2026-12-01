@@ -100,11 +100,26 @@ public sealed class TrainingService(IProgressStore store, ListeningSetupService 
             (id, index, now) => CorrectionResultRecord.From(id, session, index, now));
     }
 
-    /// <summary>Ends the current ring: pulled after <paramref name="seconds"/>, or missed when null.</summary>
-    public (RingOutScore Score, Task Saved) AnswerRingOut(ProcessorSpec notch, double? seconds)
+    /// <summary>
+    /// Commits a cut at <paramref name="notchHz"/> (<paramref name="seconds"/> since the ring started, null
+    /// before it started). A miss changes nothing stored yet; a hit, or the last allowed miss, ends the
+    /// ring and stores it like any answer.
+    /// </summary>
+    public (RingCut Cut, Task Saved) CutRing(double notchHz, double? seconds)
     {
         var session = ActiveRingOut ?? throw new InvalidOperationException("No ring-out session is active.");
-        return Answer(session, session.IsCurrentAnswered, () => session.ScoreAt(session.CurrentIndex)!, () => session.Answer(notch, seconds),
+        var index = session.CurrentIndex;
+        var cut = session.Cut(notchHz, seconds);
+        return cut == RingCut.Miss
+            ? (cut, Task.CompletedTask)
+            : (cut, Store(session, (id, now) => RingOutResultRecord.From(id, session, index, now)));
+    }
+
+    /// <summary>Ends the current ring as missed (given up, or nobody pulled it in time) and stores it.</summary>
+    public (RingOutScore Score, Task Saved) MissRing(double notchHz)
+    {
+        var session = ActiveRingOut ?? throw new InvalidOperationException("No ring-out session is active.");
+        return Answer(session, session.IsCurrentAnswered, () => session.ScoreAt(session.CurrentIndex)!, () => session.Miss(notchHz),
             (id, index, now) => RingOutResultRecord.From(id, session, index, now));
     }
 
@@ -203,9 +218,15 @@ public sealed class TrainingService(IProgressStore store, ListeningSetupService 
 
         var index = session.CurrentIndex;
         var result = score();
+        return (result, Store(session, (id, now) => record(id, index, now)));
+    }
+
+    /// <summary>Saves an answer and the updated session, from values captured now.</summary>
+    private Task Store(ISessionProgress session, Func<Guid, DateTimeOffset, IAnswerRecord> record)
+    {
         var now = time.GetUtcNow();
         var sessionRecord = ActiveRecord ?? throw new InvalidOperationException("No training session is active.");
-        var answer = record(sessionRecord.Id, index, now);
+        var answer = record(sessionRecord.Id, now);
         var updated = sessionRecord with
         {
             Answered = session.AnsweredCount,
@@ -215,12 +236,11 @@ public sealed class TrainingService(IProgressStore store, ListeningSetupService 
             CompletedAt = session.AnsweredCount == session.QuestionCount ? now : null,
         };
         ActiveRecord = updated;
-        var saved = SaveAsync(async () =>
+        return SaveAsync(async () =>
         {
             await store.AddResultAsync(answer);
             await store.SaveSessionAsync(updated);
         });
-        return (result, saved);
     }
 
     private static uint NewSeed() => (uint)Random.Shared.NextInt64(uint.MaxValue);
