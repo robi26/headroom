@@ -139,6 +139,34 @@ public class CorrectionSessionTests
         Assert.Equal(EqCurve.RmsDb([Bell(500, 6)]), EqCurve.RmsDb([Bell(1000, 6)]), 2);
     }
 
+    [Fact]
+    public void The_start_frequency_is_random_so_it_says_nothing_about_the_answer()
+    {
+        var ratios = Enumerable.Range(1, 40)
+            .SelectMany(seed => Create(1, seed: (uint)seed).Questions)
+            .Select(q => Math.Round(Math.Log2(q.Start[0].FrequencyHz / q.Hidden[0].FrequencyHz), 2))
+            .Distinct()
+            .Count();
+
+        Assert.True(ratios > 50, $"only {ratios} different start offsets");
+    }
+
+    [Theory]
+    [InlineData(250.0, 10000.0)]
+    [InlineData(125.0, 8000.0)]
+    [InlineData(50.0, 10000.0)]
+    public void Two_bells_are_always_two_octaves_apart_and_starts_two_octaves_from_theirs(double low, double high)
+    {
+        for (uint seed = 1; seed <= 300; seed++)
+        {
+            foreach (var q in Create(4, seed, low, high, count: 5).Questions)
+            {
+                Assert.True(FrequencyMath.OctaveDistance(q.Hidden[0].FrequencyHz, q.Hidden[1].FrequencyHz) >= 2, $"seed {seed}: {q.Hidden[0].FrequencyHz} / {q.Hidden[1].FrequencyHz}");
+                Assert.All(q.Hidden.Zip(q.Start), p => Assert.True(FrequencyMath.OctaveDistance(p.First.FrequencyHz, p.Second.FrequencyHz) >= 2));
+            }
+        }
+    }
+
     private sealed class SequenceComparer : IEqualityComparer<IReadOnlyList<ProcessorSpec>>
     {
         public bool Equals(IReadOnlyList<ProcessorSpec>? x, IReadOnlyList<ProcessorSpec>? y) =>

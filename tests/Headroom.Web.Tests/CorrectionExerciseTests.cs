@@ -220,4 +220,20 @@ public class CorrectionExerciseTests : WebTestContext
 
         Assert.Contains("There is no such exercise", cut.Markup, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task A_slow_track_url_does_not_break_the_first_render()
+    {
+        var song = FakeTrackLibrary.Track("Song");
+        Tracks.Tracks.Add(song);
+        var session = await GivenSessionAsync(3, song);
+        Tracks.UrlGate = new TaskCompletionSource();
+
+        var cut = Render<CorrectionExercise>();
+        Assert.Equal(session.Current.Start, Plot.InitialBands);
+        Assert.NotNull(cut.Find("#correction-q"));
+
+        Tracks.UrlGate.SetResult();
+        cut.WaitForAssertion(() => Assert.Contains($"source:Clip:{FakeTrackLibrary.UrlOf(song.Id)}:-6", Engine.Calls));
+    }
 }

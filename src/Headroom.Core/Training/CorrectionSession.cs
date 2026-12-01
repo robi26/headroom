@@ -1,6 +1,5 @@
 using Headroom.Core.Audio;
 using Headroom.Core.Eq;
-using Headroom.Core.Frequencies;
 
 namespace Headroom.Core.Training;
 
@@ -42,6 +41,9 @@ public sealed record CorrectionScore(double RemainingDb, double HiddenDb, int Po
 /// </summary>
 public sealed class CorrectionSession : ISessionProgress
 {
+    /// <summary>Hidden bands are this far apart, and the user's bands start this far from theirs.</summary>
+    public const double MinOctavesApart = 2;
+
     /// <summary>Q values of hidden bells when Q has to be found: 2, 1, 1/2 and 1/3 octave wide.</summary>
     private static readonly double[] BellQs = [0.67, 1.41, 2.87, 4.32];
 
@@ -154,44 +156,29 @@ public sealed class CorrectionSession : ISessionProgress
         var bells = level.TwoBells ? 2 : 1;
         for (var b = 0; b < bells; b++)
         {
-            double hz;
-            var attempts = 0;
-            do
-            {
-                // Bells stay a third of an octave inside the range, so their whole peak is on the source.
-                hz = LogBetween(random, lowHz * 1.26, highHz / 1.26);
-            }
-            while (++attempts < 50 && hidden.Any(h => FrequencyMath.OctaveDistance(h.FrequencyHz, hz) < 2));
-
+            // Bells stay a third of an octave inside the range, so their whole peak is on the source,
+            // and two octaves from other hidden bands, so each is a separate problem.
+            var hz = FrequencyDraw.LogUniformAvoiding(random, lowHz * 1.26, highHz / 1.26, hidden.Select(h => h.FrequencyHz), MinOctavesApart);
             var q = level.FindQ ? BellQs[random.Next(BellQs.Length)] : ExerciseLevel.BellQ;
-            hidden.Add(new ProcessorSpec(FilterKind.Peaking, EqBands.RoundFrequency(hz), Gain(level, random), q));
+            hidden.Add(new ProcessorSpec(FilterKind.Peaking, hz, Gain(level, random), q));
         }
 
-        var start = hidden.Select(h => StartBand(level, h, lowHz, highHz)).ToList();
+        var start = hidden.Select(h => StartBand(level, h, lowHz, highHz, random)).ToList();
         return new CorrectionQuestion(index, hidden, start);
     }
 
     /// <summary>
-    /// The user's band for one hidden band: same filter type, a neutral frequency at least two
-    /// octaves away, and gain and Q preset where the level doesn't ask for them.
+    /// The user's band for one hidden band: same filter type, a random frequency at least two octaves
+    /// away (random, so the start says nothing about the answer), and gain and Q preset where the
+    /// level doesn't ask for them.
     /// </summary>
-    private static ProcessorSpec StartBand(CorrectionLevel level, ProcessorSpec hidden, double lowHz, double highHz)
-    {
-        var middle = Math.Sqrt(lowHz * highHz);
-        var hz = hidden.Kind switch
+    private static ProcessorSpec StartBand(CorrectionLevel level, ProcessorSpec hidden, double lowHz, double highHz, SeededRandom random) =>
+        hidden with
         {
-            FilterKind.LowShelf => Math.Min(highHz / 4, hidden.FrequencyHz * 4),
-            FilterKind.HighShelf => Math.Max(lowHz * 4, hidden.FrequencyHz / 4),
-            _ when FrequencyMath.OctaveDistance(middle, hidden.FrequencyHz) >= 2 => middle,
-            _ => hidden.FrequencyHz < middle ? Math.Min(highHz, hidden.FrequencyHz * 4) : Math.Max(lowHz, hidden.FrequencyHz / 4),
-        };
-        return hidden with
-        {
-            FrequencyHz = EqBands.RoundFrequency(hz),
+            FrequencyHz = FrequencyDraw.LogUniformAvoiding(random, lowHz, highHz, [hidden.FrequencyHz], MinOctavesApart),
             GainDb = level.FindGain ? 0 : -hidden.GainDb,
             Q = level.FindQ ? ExerciseLevel.BellQ : hidden.Q,
         };
-    }
 
     private static double Gain(CorrectionLevel level, SeededRandom random)
     {
