@@ -1,0 +1,577 @@
+@page "/train/{Slug}"
+@inherits AudioPageBase
+@inject TrainingService Training
+@inject NavigationManager Navigation
+@using System.Globalization
+@using Headroom.Core.Formatting
+
+<PageTitle>@(_known ? ExerciseCatalog.Name(_kind) : "Exercise") · Headroom</PageTitle>
+
+@if (!_known)
+{
+    <span class="label">Train</span>
+    <h1>There is no such exercise</h1>
+    <p class="muted"><a href="train">See all exercises</a></p>
+}
+else if (_session is not null)
+{
+    var level = _session.Level;
+    var isEq = _kind == ExerciseKind.EqBandId;
+
+    <KeyboardShortcuts Keys="ShortcutKeys" OnKey="OnShortcutAsync" />
+
+    <div class="page-head">
+        <div class="titles">
+            <span class="label path-a">Train · @ExerciseCatalog.Name(_kind)</span>
+            <h1>@(_session.IsFinished ? "Session complete" : $"Question {_session.CurrentIndex + 1} of {_session.Questions.Count}")</h1>
+            <span class="mono muted small">Level @level.Number · @level.Summary</span>
+        </div>
+        <div class="toolbar">
+            <span class="mono score" aria-live="polite">Score <strong>@_session.Points</strong>@if (_lastScore is { Points: > 0 } && _session.IsCurrentAnswered)
+                {
+                    <span class="delta"> +@_lastScore.Points</span>
+                }</span>
+            @if (!_session.IsFinished)
+            {
+                <button type="button" id="end-session" class="btn" @onclick="EndSession">End session</button>
+            }
+        </div>
+    </div>
+
+    @if (!Listening.IsConfigured)
+    {
+        <ListeningNotice />
+    }
+
+    <ol class="progress" aria-label="Session progress">
+        @for (var i = 0; i < _session.Questions.Count; i++)
+        {
+            var score = _session.ScoreAt(i);
+            var current = i == _session.CurrentIndex && score is null;
+            <li class="@ProgressClass(score, current)" aria-label="@ProgressLabel(i, score, current)">
+                <span class="mono" aria-hidden="true">@(score is null ? current ? (i + 1).ToString(CultureInfo.InvariantCulture) : "" : Mark(score.Verdict))</span>
+            </li>
+        }
+    </ol>
+
+    @if (Training.StorageError is not null)
+    {
+        <p class="error" role="alert">@Training.StorageError</p>
+    }
+
+    @if (_session.IsFinished)
+    {
+        <section class="card summary" aria-labelledby="summary-title">
+            <div class="summary-score">
+                <span class="mono big">@_session.Points<span class="muted"> / @_session.MaxPoints</span></span>
+                <h2 id="summary-title">@SummaryTitle()</h2>
+                <p class="muted">@Count(Verdict.Correct) correct · @Count(Verdict.Close) close · @Count(Verdict.Wrong) wrong</p>
+            </div>
+            <table class="mono answers">
+                <caption class="label">Your answers</caption>
+                <thead><tr><th scope="col">#</th><th scope="col">It was</th><th scope="col">You said</th><th scope="col" class="num">Points</th></tr></thead>
+                <tbody>
+                    @for (var i = 0; i < _session.Questions.Count; i++)
+                    {
+                        var q = _session.Questions[i];
+                        var a = _session.AnswerAt(i)!;
+                        var s = _session.ScoreAt(i)!;
+                        <tr class="@VerdictClass(s.Verdict)">
+                            <td>@(i + 1)</td>
+                            <td>@Describe(q)</td>
+                            <td>@DescribeAnswer(a)</td>
+                            <td class="num"><span class="sr-only">@VerdictName(s.Verdict), </span>@s.Points / @s.MaxPoints</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="toolbar">
+                <button type="button" id="again" class="btn primary" @onclick="() => RestartAsync(level)">Again at level @level.Number</button>
+                @if (ExerciseCatalog.NextLevel(level) is { } next)
+                {
+                    <button type="button" id="next-level" class="btn" @onclick="() => RestartAsync(next)">Try level @next.Number</button>
+                }
+                <a class="btn" href="train" @onclick="EndSession" @onclick:preventDefault>Back to Train</a>
+            </div>
+        </section>
+    }
+    else if (!_session.IsCurrentAnswered)
+    {
+        <section class="card listen" aria-label="Listen">
+            @if (isEq)
+            {
+                <div class="ab-row" role="group" aria-label="Monitor">
+                    <button type="button" id="monitor-a" class="ab a" aria-pressed="@Pressed(_monitor == MonitorPath.A)" @onclick="() => SetMonitorAsync(MonitorPath.A)">
+                        <span class="ab-key" aria-hidden="true">A</span>
+                        <span class="ab-text"><span class="ab-name">Original</span><span class="muted small">Reference, no EQ</span></span>
+                    </button>
+                    <button type="button" id="monitor-b" class="ab b" aria-pressed="@Pressed(_monitor == MonitorPath.B)" @onclick="() => SetMonitorAsync(MonitorPath.B)">
+                        <span class="ab-key" aria-hidden="true">B</span>
+                        <span class="ab-text"><span class="ab-name">Changed</span><span class="muted small">One band @(level.WithCuts ? "boosted or cut" : "boosted")</span></span>
+                    </button>
+                </div>
+            }
+            <div class="toolbar">
+                <PlayButton Id="exercise-play" Playing="Playing" Disabled="@(!Ready || !Listening.IsConfigured)" OnClick="TogglePlayAsync" />
+                <span class="muted">@(isEq ? "Pink noise. Loops until you answer; switching keeps the position." : "A sine tone. Loops until you answer.")</span>
+                <LevelMeter />
+            </div>
+            @if (isEq)
+            {
+                <div class="chips">
+                    <span class="chip" title="Path B is turned down or up so A and B are equally loud: listen for tone, not for level.">Level matched</span>
+                </div>
+            }
+            <p class="hidden-note">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3l18 18"></path><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5.5 0 9 5.5 9.5 7a13 13 0 0 1-2.6 3.6"></path><path d="M6.6 6.6C4.4 8 3 10.4 2.5 12c.5 1.5 4 7 9.5 7a9.6 9.6 0 0 0 5.4-1.6"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
+                The spectrum is hidden while you answer, so you train your ears, not your eyes. It comes back with the result.
+            </p>
+        </section>
+
+        <section class="card question" aria-labelledby="q-band">
+            <h2 id="q-band">@(isEq ? "Which band was changed?" : "Which band is this tone in?")</h2>
+            <div class="keys" role="group" aria-labelledby="q-band">
+                @for (var i = 0; i < _session.AnswerBands.Count; i++)
+                {
+                    var index = i;
+                    var band = _session.AnswerBands[i];
+                    <button type="button" class="key" aria-pressed="@Pressed(_band == index)" aria-label="@AudioFormat.Hz(band.CenterHz) band"
+                            @onclick="() => PickBand(index)">
+                        <span class="slot" aria-hidden="true"></span>
+                        <span class="mono">@band.Label</span>
+                    </button>
+                }
+            </div>
+
+            @if (level.WithCuts)
+            {
+                <h2 id="q-dir">Boosted or cut?</h2>
+                <div class="dirs" role="group" aria-labelledby="q-dir">
+                    <button type="button" id="dir-boost" class="dir" aria-pressed="@Pressed(_direction == GainDirection.Boost)" @onclick="() => PickDirection(GainDirection.Boost)">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>Boost
+                    </button>
+                    <button type="button" id="dir-cut" class="dir" aria-pressed="@Pressed(_direction == GainDirection.Cut)" @onclick="() => PickDirection(GainDirection.Cut)">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"></path></svg>Cut
+                    </button>
+                </div>
+            }
+        </section>
+
+        <div class="footer">
+            <p class="shortcuts muted">
+                <span><kbd>Space</kbd> play</span>
+                @if (isEq)
+                {
+                    <span><kbd>S</kbd> switch A/B</span>
+                }
+                <span><kbd>1</kbd>–<kbd>@(_session.AnswerBands.Count >= 10 ? "0" : _session.AnswerBands.Count.ToString(CultureInfo.InvariantCulture))</kbd> bands</span>
+                @if (level.WithCuts)
+                {
+                    <span><kbd>↑</kbd> <kbd>↓</kbd> boost / cut</span>
+                }
+                <span><kbd>Enter</kbd> check</span>
+            </p>
+            <button type="button" id="check" class="btn primary wide" disabled="@(!CanCheck)" @onclick="CheckAsync">
+                @(CanCheck ? "Check answer" : level.WithCuts ? "Pick a band and direction" : "Pick a band")
+            </button>
+        </div>
+    }
+    else
+    {
+        var question = _session.Current;
+        var answer = _session.AnswerAt(_session.CurrentIndex)!;
+        var score = _session.ScoreAt(_session.CurrentIndex)!;
+
+        <section class="card verdict" aria-labelledby="verdict-title">
+            <div class="verdict-main">
+                <span class="verdict-mark @VerdictClass(score.Verdict)" aria-hidden="true">@Mark(score.Verdict)</span>
+                <div class="verdict-text">
+                    <h2 id="verdict-title" tabindex="-1" @ref="_verdictHeading">@VerdictTitle(score)</h2>
+                    <p class="muted">You said <span class="mono strong">@DescribeAnswer(answer)</span>. @(isEq ? "It was a" : "The tone was") <span class="mono strong">@Describe(question)</span>@(isEq ? $", Q {AudioFormat.Q(question.Q)} (one octave wide)" : "").</p>
+                </div>
+            </div>
+            <table class="mono points">
+                <caption class="label">Points</caption>
+                <tbody>
+                    <tr><td>Band · @BandStepsText(score.BandStepsOff, level.PartialCredit)</td><td class="num">@score.BandPoints / @ScoringRules.Default.ExactBand</td></tr>
+                    @if (score.DirectionCorrect is { } directionCorrect)
+                    {
+                        <tr><td>Direction · @(directionCorrect ? "correct" : "wrong")</td><td class="num @(directionCorrect ? "good" : "")">+@score.DirectionPoints</td></tr>
+                    }
+                    <tr class="total"><td>This question</td><td class="num">+@score.Points</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section class="card reveal" aria-label="What you heard">
+            <div class="reveal-head">
+                <div class="legend">
+                    <span><i class="swatch-a"></i>@(isEq ? "A original" : "Spectrum of the tone")</span>
+                    @if (isEq)
+                    {
+                        <span><i class="swatch-b"></i>B changed</span>
+                        <span><i class="swatch-curve"></i>EQ that was applied</span>
+                    }
+                </div>
+                <div class="toolbar">
+                    <span class="label">Listen again</span>
+                    <PlayButton Id="result-play" Playing="Playing" Disabled="@(!Ready || !Listening.IsConfigured)" OnClick="TogglePlayAsync" />
+                    @if (isEq)
+                    {
+                        <SegmentedControl TValue="MonitorPath" Label="Monitor" Options="MonitorOptions" Value="_monitor" ValueChanged="SetMonitorAsync" />
+                    }
+                </div>
+            </div>
+            <SpectrumPlot @key="question.Index" Options="_resultOptions" Height="320" />
+        </section>
+
+        <div class="after">
+            <section class="card practise" aria-labelledby="practise-title">
+                <span id="practise-title" class="label accent">Practise this in Explore</span>
+                <p>@PractiseText(question, answer, score)</p>
+                <div class="toolbar"><a id="open-in-explore" class="btn" href="@ExploreHref(question)">Open in Explore</a></div>
+            </section>
+            <div class="next">
+                <button type="button" id="next" class="btn primary wide tall" @onclick="NextAsync">
+                    @(_session.CurrentIndex + 1 < _session.Questions.Count ? "Next question" : "See your results")
+                </button>
+                <span class="muted small">or press <kbd>Enter</kbd></span>
+            </div>
+        </div>
+    }
+
+    @if (EngineError is not null)
+    {
+        <p class="error" role="alert">Audio problem: @EngineError</p>
+    }
+}
+
+@code {
+    private static readonly IReadOnlyList<string> ShortcutKeys =
+        ["Space", "Enter", "s", "a", "b", "ArrowUp", "ArrowDown", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+
+    private static readonly IReadOnlyList<SegmentOption<MonitorPath>> MonitorOptions =
+        [new(MonitorPath.A, "A · Original"), new(MonitorPath.B, "B · Changed")];
+
+    [Parameter] public string? Slug { get; set; }
+
+    /// <summary>Level for a session started from a link; the Train page starts sessions itself.</summary>
+    [SupplyParameterFromQuery(Name = "level")] public int? Level { get; set; }
+
+    private bool _known;
+    private ExerciseKind _kind;
+    private TrainingSession? _session;
+    private int? _band;
+    private GainDirection? _direction;
+    private MonitorPath _monitor = MonitorPath.B;
+    private PlotOptions _resultOptions = PlotOptions.Spectrum;
+    private QuestionScore? _lastScore;
+    private bool _checking;
+    private ElementReference _verdictHeading;
+    private bool _focusVerdict;
+
+    private bool CanCheck =>
+        _session is { IsFinished: false, IsCurrentAnswered: false } s && _band is not null && (!s.Level.WithCuts || _direction is not null) && !_checking;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _known = ExerciseCatalog.TryParseSlug(Slug, out _kind);
+        if (!_known)
+        {
+            return;
+        }
+
+        _session = Training.Active is { } active && active.Level.Kind == _kind
+            ? active
+            : await Training.StartAsync(ExerciseCatalog.Level(_kind, Level ?? 1));
+
+        if (!_session.IsFinished)
+        {
+            _monitor = _session.Current.StartPath;
+            if (_session.IsCurrentAnswered)
+            {
+                // Back from "Open in Explore": show the result again.
+                _lastScore = _session.ScoreAt(_session.CurrentIndex);
+                _resultOptions = ResultOptions(_session.Current, _session.AnswerAt(_session.CurrentIndex)!, _lastScore!);
+            }
+        }
+
+        await base.OnInitializedAsync();
+    }
+
+    protected override async Task ConfigureEngineAsync()
+    {
+        if (_session is { IsFinished: false } session)
+        {
+            await ApplyQuestionAsync(session.Current);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusVerdict)
+        {
+            // Screen readers and keyboard users land on the result, not on a button that is gone.
+            _focusVerdict = false;
+            await _verdictHeading.FocusAsync();
+        }
+    }
+
+    private async Task ApplyQuestionAsync(Question question)
+    {
+        await Engine.SetSourceAsync(question.Source);
+        await Engine.SetChainAsync(question.Chain);
+        await Engine.SetLevelMatchAsync(LoudnessMatch.PinkNoiseGainDb(question.Chain));
+        await Engine.SetMonitorAsync(_monitor);
+    }
+
+    // ------------------------------------------------------------ answering
+
+    private void PickBand(int index)
+    {
+        if (_session is { IsFinished: false, IsCurrentAnswered: false } && index >= 0 && index < _session.AnswerBands.Count)
+        {
+            _band = index;
+        }
+    }
+
+    private void PickDirection(GainDirection direction)
+    {
+        if (_session is { IsFinished: false, IsCurrentAnswered: false, Level.WithCuts: true })
+        {
+            _direction = direction;
+        }
+    }
+
+    private async Task CheckAsync()
+    {
+        if (!CanCheck || _session is null)
+        {
+            return;
+        }
+
+        _checking = true;
+        try
+        {
+            var answer = new Answer(_band!.Value, _session.Level.WithCuts ? _direction : null);
+            _lastScore = await Training.AnswerAsync(answer);
+            _resultOptions = ResultOptions(_session.Current, answer, _lastScore);
+            _focusVerdict = true;
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
+
+    private async Task NextAsync()
+    {
+        if (_session is not { IsCurrentAnswered: true })
+        {
+            return;
+        }
+
+        _band = null;
+        _direction = null;
+        _lastScore = null;
+        if (Training.Next())
+        {
+            _monitor = _session.Current.StartPath;
+            var question = _session.Current;
+            await RunAsync(() => ApplyQuestionAsync(question));
+        }
+        else
+        {
+            await StopAsync();
+        }
+    }
+
+    private async Task RestartAsync(ExerciseLevel level)
+    {
+        _session = await Training.StartAsync(level);
+        _band = null;
+        _direction = null;
+        _lastScore = null;
+        _monitor = _session.Current.StartPath;
+        var question = _session.Current;
+        await RunAsync(() => ApplyQuestionAsync(question));
+    }
+
+    private void EndSession()
+    {
+        Training.End();
+        Navigation.NavigateTo("train");
+    }
+
+    private Task SetMonitorAsync(MonitorPath path) => RunAsync(async () =>
+    {
+        _monitor = path;
+        await Engine.SetMonitorAsync(path);
+    });
+
+    private async Task OnShortcutAsync(string key)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+
+        var asking = _session is { IsFinished: false, IsCurrentAnswered: false };
+        var isEq = _kind == ExerciseKind.EqBandId;
+        switch (key)
+        {
+            case "Space" when Ready && Listening.IsConfigured && !_session.IsFinished:
+                await TogglePlayAsync();
+                break;
+            case "s" when isEq && !_session.IsFinished:
+                await SetMonitorAsync(_monitor == MonitorPath.A ? MonitorPath.B : MonitorPath.A);
+                break;
+            case "a" or "b" when isEq && !_session.IsFinished:
+                await SetMonitorAsync(key == "a" ? MonitorPath.A : MonitorPath.B);
+                break;
+            case "ArrowUp" when asking:
+                PickDirection(GainDirection.Boost);
+                break;
+            case "ArrowDown" when asking:
+                PickDirection(GainDirection.Cut);
+                break;
+            case "Enter" when asking:
+                await CheckAsync();
+                break;
+            case "Enter" when _session.IsCurrentAnswered:
+                await NextAsync();
+                break;
+            case [var digit] when asking && char.IsAsciiDigit(digit):
+                PickBand(digit == '0' ? 9 : digit - '1');
+                break;
+        }
+    }
+
+    // ------------------------------------------------------------ result
+
+    private PlotOptions ResultOptions(Question question, Answer answer, QuestionScore score)
+    {
+        var truthHz = question.FrequencyHz;
+        var answerHz = _session!.AnswerBands[answer.BandIndex].CenterHz;
+        IReadOnlyList<PlotMarker> markers = score.BandStepsOff == 0
+            ? [new PlotMarker(truthHz, $"Answer · {AudioFormat.Hz(truthHz)} · you", MarkerTone.Good)]
+            : [
+                new PlotMarker(truthHz, $"Answer · {AudioFormat.Hz(truthHz)}", MarkerTone.Good),
+                new PlotMarker(answerHz, $"You · {AudioFormat.Hz(answerHz)}", score.Verdict == Verdict.Close ? MarkerTone.Near : MarkerTone.Bad, Dashed: true),
+            ];
+        var options = question.Kind == ExerciseKind.EqBandId ? PlotOptions.EqResult : PlotOptions.Spectrum;
+        return options with { Markers = markers };
+    }
+
+    private string Describe(Question question) => question.Kind == ExerciseKind.EqBandId
+        ? $"{AudioFormat.Db(question.GainDb)} {(question.Direction == GainDirection.Cut ? "cut" : "boost")} at {AudioFormat.Hz(question.FrequencyHz)}"
+        : AudioFormat.Hz(question.FrequencyHz);
+
+    private string DescribeAnswer(Answer answer)
+    {
+        var hz = AudioFormat.Hz(_session!.AnswerBands[answer.BandIndex].CenterHz);
+        return answer.Direction is { } direction ? $"{(direction == GainDirection.Cut ? "cut" : "boost")} at {hz}" : hz;
+    }
+
+    private static string VerdictTitle(QuestionScore score) => score.Verdict switch
+    {
+        Verdict.Correct => "Correct",
+        Verdict.Close when score.BandStepsOff == 0 => "Right band, wrong direction",
+        Verdict.Close => $"Close: {OctavesText(score.OctavesOff)}",
+        _ => $"Not quite: {OctavesText(score.OctavesOff)}",
+    };
+
+    /// <summary>"one octave too high", "two octaves too low".</summary>
+    private static string OctavesText(double octavesOff)
+    {
+        var n = (int)Math.Round(Math.Abs(octavesOff));
+        var amount = n switch
+        {
+            1 => "one octave",
+            2 => "two octaves",
+            3 => "three octaves",
+            _ => $"{n} octaves",
+        };
+        return $"{amount} too {(octavesOff > 0 ? "high" : "low")}";
+    }
+
+    /// <summary>"right band", "1 band off"; on levels without half points a neighbour is simply wrong.</summary>
+    private static string BandStepsText(int steps, bool partialCredit) => Math.Abs(steps) switch
+    {
+        0 => "right band",
+        1 when partialCredit => "1 band off",
+        1 => "wrong band",
+        var n => $"{n} bands off",
+    };
+
+    private string PractiseText(Question question, Answer answer, QuestionScore score)
+    {
+        var truth = AudioFormat.Hz(question.FrequencyHz);
+        var said = AudioFormat.Hz(_session!.AnswerBands[answer.BandIndex].CenterHz);
+        if (question.Kind == ExerciseKind.EqBandId)
+        {
+            return score.BandStepsOff == 0
+                ? $"The playground opens with this EQ on pink noise. Sweep the bell to the neighbouring bands and listen to how the character changes, then switch back to A."
+                : $"The playground opens with this EQ on pink noise. Move the bell between {truth} and {said} and listen to what changes, then switch back to A.";
+        }
+
+        return score.BandStepsOff == 0
+            ? $"The tone generator opens at {truth}. Step an octave up and down and listen to how far one octave is."
+            : $"The tone generator opens at {truth}. Use the band buttons to switch between {truth} and {said} and listen to the distance.";
+    }
+
+    private string ExploreHref(Question question)
+    {
+        var slug = ExerciseCatalog.Slug(_kind);
+        var hz = question.FrequencyHz.ToString(CultureInfo.InvariantCulture);
+        return question.Kind == ExerciseKind.EqBandId
+            ? $"explore/eq?f={hz}&g={question.GainDb.ToString(CultureInfo.InvariantCulture)}&q={question.Q.ToString(CultureInfo.InvariantCulture)}&back={slug}"
+            : $"explore/tone?hz={hz}&back={slug}";
+    }
+
+    // ------------------------------------------------------------ summary and progress
+
+    private int Count(Verdict verdict) =>
+        Enumerable.Range(0, _session!.Questions.Count).Count(i => _session.ScoreAt(i)?.Verdict == verdict);
+
+    private string SummaryTitle()
+    {
+        var accuracy = _session!.MaxPoints == 0 ? 0 : (double)_session.Points / _session.MaxPoints;
+        var percent = Math.Round(accuracy * 100).ToString(CultureInfo.InvariantCulture);
+        return accuracy switch
+        {
+            >= 0.9 => $"{percent} %: ready for the next level",
+            >= 0.6 => $"{percent} %: getting there",
+            _ => $"{percent} %: keep practising, or explore the bands you missed",
+        };
+    }
+
+    private static string Mark(Verdict verdict) => verdict switch
+    {
+        Verdict.Correct => "✓",
+        Verdict.Close => "½",
+        _ => "✗",
+    };
+
+    private static string VerdictName(Verdict verdict) => verdict switch
+    {
+        Verdict.Correct => "correct",
+        Verdict.Close => "close",
+        _ => "wrong",
+    };
+
+    private static string VerdictClass(Verdict verdict) => verdict switch
+    {
+        Verdict.Correct => "good",
+        Verdict.Close => "near",
+        _ => "bad",
+    };
+
+    private static string ProgressClass(QuestionScore? score, bool current) =>
+        score is not null ? VerdictClass(score.Verdict) : current ? "current" : "";
+
+    private static string ProgressLabel(int index, QuestionScore? score, bool current) =>
+        $"Question {index + 1}: {(score is not null ? VerdictName(score.Verdict) : current ? "current" : "not yet answered")}";
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+}

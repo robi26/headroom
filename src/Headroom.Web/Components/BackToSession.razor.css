@@ -1,0 +1,9 @@
+.back-to-session {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: flex-start;
+  font-size: var(--text-s);
+  font-weight: 600;
+  text-decoration: none;
+}

@@ -3,6 +3,7 @@ using Headroom.Web.Audio;
 using Headroom.Web.Experiments;
 using Headroom.Web.Listening;
 using Headroom.Web.Storage;
+using Headroom.Web.Training;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 
@@ -16,5 +17,7 @@ builder.Services.AddScoped<IAudioEngine, AudioEngine>();
 builder.Services.AddScoped<ISettingsStore, JsSettingsStore>();
 builder.Services.AddScoped<ListeningSetupService>();
 builder.Services.AddScoped<IExperimentCatalog, HttpExperimentCatalog>();
+builder.Services.AddScoped<IProgressStore, JsProgressStore>();
+builder.Services.AddScoped<TrainingService>();
 
 await builder.Build().RunAsync();

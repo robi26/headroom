@@ -12,7 +12,7 @@ public class ToneGeneratorTests : WebTestContext
     {
         var cut = Render<ToneGenerator>();
 
-        Assert.Equal(["output:-6", "chain:0", "monitor:A", "source:Sine:1000"], Engine.Calls);
+        Assert.Equal(["output:-6", "match:0", "chain:0", "monitor:A", "source:Sine:1000"], Engine.Calls);
         Assert.False(Engine.Plot.Options.Editable);
         Assert.Contains("B5 +21 ct", cut.Markup, StringComparison.Ordinal);
     }
@@ -51,5 +51,15 @@ public class ToneGeneratorTests : WebTestContext
         cut.FindAll("button").Single(b => b.TextContent.Trim() == "Next step").Click();
 
         Assert.Equal("tone:440", Engine.Calls[^1]);
+    }
+
+    [Fact]
+    public void Starts_at_the_frequency_from_an_exercise_result()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("explore/tone?hz=4000&back=frequency");
+
+        Render<ToneGenerator>();
+
+        Assert.Contains("source:Sine:4000", Engine.Calls);
     }
 }

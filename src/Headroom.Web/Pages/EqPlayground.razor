@@ -9,6 +9,8 @@
 
 <PageTitle>EQ playground · Headroom</PageTitle>
 
+<BackToSession Slug="@Back" />
+
 <div class="page-head">
     <div class="titles">
         <span class="label">Explore · Parametric EQ</span>
@@ -199,6 +201,16 @@
 
     [SupplyParameterFromQuery(Name = "experiment")] public string? ExperimentId { get; set; }
 
+    /// <summary>One bell to start with, e.g. from an exercise result: frequency, gain and Q.</summary>
+    [SupplyParameterFromQuery(Name = "f")] public double? BellFrequencyHz { get; set; }
+
+    [SupplyParameterFromQuery(Name = "g")] public double? BellGainDb { get; set; }
+
+    [SupplyParameterFromQuery(Name = "q")] public double? BellQ { get; set; }
+
+    /// <summary>Exercise to offer a way back to ("Open in Explore").</summary>
+    [SupplyParameterFromQuery(Name = "back")] public string? Back { get; set; }
+
     private SpectrumPlot? _plot;
     private IReadOnlyList<ProcessorSpec> _bands = EqBands.Default;
     private int _selected;
@@ -236,6 +248,11 @@
         else
         {
             _experiment = null;
+            if (BellFrequencyHz is { } hz)
+            {
+                _bands = [EqBands.Clamp(new ProcessorSpec(FilterKind.Peaking, hz, BellGainDb ?? 0, BellQ ?? ExerciseLevel.BellQ))];
+                _monitor = MonitorPath.B;
+            }
         }
 
         _loaded = true;

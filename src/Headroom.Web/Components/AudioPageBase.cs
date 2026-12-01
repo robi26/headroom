@@ -45,6 +45,8 @@ public abstract class AudioPageBase : ComponentBase, IAsyncDisposable
         await RunAsync(async () =>
         {
             await Engine.SetOutputLevelAsync(Listening.OutputLevelDb);
+            // The engine is shared: level matching from an exercise must not carry over to other pages.
+            await Engine.SetLevelMatchAsync(0);
             await ConfigureEngineAsync();
             Ready = true;
         });

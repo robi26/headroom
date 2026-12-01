@@ -1,0 +1,69 @@
+using Bunit;
+using Headroom.Core.Training;
+using Headroom.Web.Pages;
+using Headroom.Web.Training;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Headroom.Web.Tests;
+
+public class TrainTests : WebTestContext
+{
+    private TrainingService Training => Services.GetRequiredService<TrainingService>();
+
+    [Fact]
+    public void Lists_both_exercises_with_their_levels()
+    {
+        GivenListeningSetup();
+        var cut = Render<Train>();
+
+        Assert.Contains("Frequency recognition", cut.Markup, StringComparison.Ordinal);
+        Assert.Contains("EQ boost/cut ID", cut.Markup, StringComparison.Ordinal);
+        Assert.Equal(ExerciseCatalog.FrequencyLevels.Count + ExerciseCatalog.EqLevels.Count, cut.FindAll(".level").Count);
+        Assert.DoesNotContain("Set your listening level first", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Start_begins_a_session_at_the_chosen_level()
+    {
+        GivenListeningSetup();
+        var cut = Render<Train>();
+
+        cut.FindAll(".level").Single(b => b.TextContent.Contains("±6 dB", StringComparison.Ordinal)).Click();
+        cut.Find("#start-eq-band").Click();
+
+        Assert.Equal((ExerciseKind.EqBandId, 4), (Training.Active!.Level.Kind, Training.Active.Level.Number));
+        Assert.EndsWith("/train/eq-band", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+        Assert.Single(Progress.Sessions);
+    }
+
+    [Fact]
+    public async Task A_session_in_progress_can_be_continued_or_discarded()
+    {
+        GivenListeningSetup();
+        await Training.StartAsync(ExerciseCatalog.Level(ExerciseKind.FrequencyRecognition, 2));
+        var cut = Render<Train>();
+
+        Assert.Equal("train/frequency", cut.Find("#resume").GetAttribute("href"));
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Discard").Click();
+
+        Assert.Null(Training.Active);
+        Assert.Empty(cut.FindAll("#resume"));
+    }
+
+    [Fact]
+    public async Task Recent_sessions_are_listed_and_preselect_the_last_level()
+    {
+        GivenListeningSetup();
+        var session = await Training.StartAsync(ExerciseCatalog.Level(ExerciseKind.EqBandId, 3));
+        await Training.AnswerAsync(new Answer(session.Current.BandIndex, session.Current.Direction));
+        Training.End();
+
+        var cut = Render<Train>();
+
+        var row = Assert.Single(cut.FindAll(".recent tbody tr"));
+        Assert.Contains("1 / 10", row.TextContent, StringComparison.Ordinal);
+        Assert.Contains("100 %", row.TextContent, StringComparison.Ordinal);
+        Assert.Contains("Start level 3", cut.Find("#start-eq-band").TextContent, StringComparison.Ordinal);
+    }
+}

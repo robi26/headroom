@@ -20,10 +20,13 @@ It starts with frequencies and EQ; compressors come later. Decisions are recorde
 - Master limiter, first-run calibration and device choice (ADR-0008).
 - **Explore**: parametric EQ playground with 1–5 bands (add/remove, each low shelf, bell or high shelf) and a tone generator with frequency slider; the first 3–5 guided experiments.
 
-### M2: First exercises
-- **Frequency recognition** and **EQ boost/cut identification** with octave bands; sessions and results in IndexedDB (ADR-0004, ADR-0007).
-- Result reveal with visuals, "Open in Explore" bridge.
-- Bundled clips with manifest and credits page (ADR-0006).
+### M2: First exercises (done, except bundled clips)
+- **Frequency recognition** (sine tone; levels: 3 bands two octaves apart, 7 octave bands, all 10) and **EQ boost/cut identification** (pink noise, one-octave bell; levels: 3 bands +12 dB, 10 bands +12 dB, ±12 dB with cuts, ±6 dB). Questions come from a seeded generator, so a session can be reproduced from its seed; bands the playback device can't reproduce are left out (ADR-0007, ADR-0008).
+- Scoring per ADR-0007: 10 points for the band, 5 for a neighbour (not on the 3-band levels, where a neighbour is two octaves away), +2 for naming boost or cut. Point values live in `ScoringRules`, levels in `ExerciseCatalog`.
+- Loudness matching for EQ questions (ADR-0008): path B is turned down or up by the K-weighted (BS.1770) loudness change of pink noise through the bell, computed analytically, so a boost isn't given away by level.
+- Sessions and answers in IndexedDB (schema v2: `sessions`, append-only `results`, ADR-0004); a browser that refuses storage still trains, with a notice.
+- Result reveal with both spectra, the applied curve and markers for the right band and the answer; "Open in Explore" loads the exact EQ or tone, with a link back to the session. Keyboard shortcuts: Space, S/A/B, 1–0, ↑/↓, Enter.
+- Still open: bundled clips with manifest and credits page (ADR-0006), waiting for licensed material.
 
 ### M3: A/B, EQ matching, own tracks
 - **A/B** exercise with loudness matching; **EQ matching** with curve-difference scoring.

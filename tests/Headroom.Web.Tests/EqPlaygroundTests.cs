@@ -204,4 +204,28 @@ public class EqPlaygroundTests : WebTestContext
 
         public async Task Release() => _all.SetResult(await new FileExperimentCatalog().GetAllAsync());
     }
+
+    [Fact]
+    public void A_bell_from_an_exercise_result_is_the_only_band_and_b_is_heard()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("explore/eq?f=2000&g=-12&q=1.41&back=eq-band");
+
+        var cut = Render<EqPlayground>();
+
+        Assert.Equal([new ProcessorSpec(FilterKind.Peaking, 2000, -12, 1.41)], Engine.Plot.InitialBands);
+        Assert.Contains("monitor:B", Engine.Calls);
+        Assert.Empty(cut.FindAll(".back-to-session"));
+    }
+
+    [Fact]
+    public async Task Coming_from_a_session_offers_the_way_back()
+    {
+        await Services.GetRequiredService<Headroom.Web.Training.TrainingService>()
+            .StartAsync(Headroom.Core.Training.ExerciseCatalog.Level(Headroom.Core.Training.ExerciseKind.EqBandId, 1));
+        Services.GetRequiredService<NavigationManager>().NavigateTo("explore/eq?f=1000&g=12&back=eq-band");
+
+        var cut = Render<EqPlayground>();
+
+        Assert.Equal("train/eq-band", cut.Find(".back-to-session").GetAttribute("href"));
+    }
 }

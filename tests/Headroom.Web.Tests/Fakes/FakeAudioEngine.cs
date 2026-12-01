@@ -36,6 +36,14 @@ public sealed class FakeAudioEngine : IAudioEngine
 
     public ValueTask SetOutputLevelAsync(double levelDb) => Record($"output:{Num(levelDb)}");
 
+    public double LevelMatchDb { get; private set; }
+
+    public ValueTask SetLevelMatchAsync(double pathBGainDb)
+    {
+        LevelMatchDb = pathBGainDb;
+        return Record($"match:{Num(Math.Round(pathBGainDb, 2))}");
+    }
+
     public async ValueTask PlayAsync()
     {
         if (PlayGate is not null)

@@ -13,6 +13,8 @@ export const RELEASE_SECONDS = FADE_SECONDS * 3;
 export const DEFAULT_OUTPUT_DB = -6;
 export const OUTPUT_DB_MIN = -40;
 export const OUTPUT_DB_MAX = 0;
+/** Loudness matching (ADR-0008) only ever corrects a few dB; anything larger is a bug upstream. */
+export const LEVEL_MATCH_DB_LIMIT = 24;
 /** A full-scale sine is loud: keep it near the pink noise reference level (-18 dBFS RMS). */
 export const SINE_LEVEL_DB = -18 + 3;
 /** Glide for tone frequency changes: fast enough to follow a slider, slow enough not to click. */
@@ -84,6 +86,7 @@ export class AudioEngine {
   private sourceSpec: SourceSpec = { kind: 'pink', frequencyHz: 1000 };
   private monitor: MonitorPath = 'a';
   private outputDb = DEFAULT_OUTPUT_DB;
+  private levelMatchDb = 0;
   private readonly createContext: ContextFactory;
   private readonly loadArrayBuffer: ArrayBufferLoader;
 
@@ -205,8 +208,22 @@ export class AudioEngine {
   setMonitor(path: MonitorPath): void {
     this.monitor = path;
     if (!this.ctx) return;
-    this.glide(this.gainA.gain, path === 'a' ? 1 : 0);
-    this.glide(this.gainB.gain, path === 'b' ? 1 : 0);
+    this.glide(this.gainA.gain, this.pathGain('a'));
+    this.glide(this.gainB.gain, this.pathGain('b'));
+  }
+
+  /**
+   * Gain of path B in dB so that A and B are equally loud (ADR-0008), computed per question by .NET.
+   * 0 turns matching off. The analysers tap the paths before this gain, so spectra stay unchanged.
+   */
+  setLevelMatch(db: number): void {
+    this.levelMatchDb = clamp(db, -LEVEL_MATCH_DB_LIMIT, LEVEL_MATCH_DB_LIMIT);
+    if (this.ctx) this.glide(this.gainB.gain, this.pathGain('b'));
+  }
+
+  private pathGain(path: MonitorPath): number {
+    if (path !== this.monitor) return 0;
+    return path === 'b' ? dbToGain(this.levelMatchDb) : 1;
   }
 
   /** Master output level in dB, from the listening setup (ADR-0008). */
@@ -244,8 +261,8 @@ export class AudioEngine {
     this.gainA = ctx.createGain();
     this.gainB = ctx.createGain();
     this.master = ctx.createGain();
-    this.gainA.gain.value = this.monitor === 'a' ? 1 : 0;
-    this.gainB.gain.value = this.monitor === 'b' ? 1 : 0;
+    this.gainA.gain.value = this.pathGain('a');
+    this.gainB.gain.value = this.pathGain('b');
     this.master.gain.value = dbToGain(this.outputDb);
 
     this.analysers = {

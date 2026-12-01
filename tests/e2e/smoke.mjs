@@ -225,6 +225,43 @@ try {
   await screenshot('tone-generator');
   await click('#tone-play');
 
+  // 6. Train: question with the spectrum hidden, result reveal, answers stored in IndexedDB
+  await go('/train');
+  await click('#start-eq-band');
+  await waitFor('exercise question', () => text('#check'));
+  check('train: the spectrum is hidden while the question is open', (await exec("return document.querySelectorAll('.hr-plot').length")) === 0);
+  await screenshot('train-question');
+  await click('#exercise-play');
+  await exec("document.querySelectorAll('.key')[1].click()");
+  await click('#check');
+  const verdict = await waitFor('verdict', () => text('#verdict-title'));
+  await sleep(1000);
+  check('train: the result shows spectra and the applied EQ', (await canvasInk()) > 1000, { verdict, ink: await canvasInk() });
+  const markers = await exec("return [...document.querySelectorAll('.hr-plot__marker')].map((m) => m.textContent)");
+  check('train: the result marks the right band', markers.some((m) => m.startsWith('Answer')), markers);
+  await wd('POST', s('/timeouts'), { script: 10000 });
+  const stored = await wd('POST', s('/execute/async'), {
+    args: [],
+    script: `const done = arguments[arguments.length - 1];
+      const open = indexedDB.open('headroom');
+      open.onerror = () => done({ error: String(open.error) });
+      open.onsuccess = () => {
+        const db = open.result, tx = db.transaction(['sessions', 'results']), out = { version: db.version };
+        tx.objectStore('sessions').getAll().onsuccess = (e) => { out.sessions = e.target.result.map((x) => ({ answered: x.answered, kind: x.kind })); };
+        tx.objectStore('results').count().onsuccess = (e) => { out.results = e.target.result; };
+        tx.oncomplete = () => { db.close(); done(out); };
+      };`,
+  });
+  check('train: session and answer are stored in IndexedDB', stored.results === 1 && stored.sessions?.[0]?.answered === 1, stored);
+  check('train: no Blazor error', !(await blazorError()));
+  await screenshot('train-result');
+  await click('#next');
+  check('train: next question', (await waitFor('question 2', async () => ((await text('h1')) ?? '').includes('Question 2') && text('h1'))).includes('Question 2'));
+  await click('#exercise-play');
+  await go('/train');
+  await waitFor('recent sessions', () => text('.recent'));
+  await screenshot('train');
+
   await go('/');
   await sleep(500);
   await screenshot('home');

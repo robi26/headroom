@@ -3,7 +3,8 @@ import { defineConfig } from 'vitest/config';
 // Library build: ES modules that Blazor imports via JS interop (ADR-0002, ADR-0003).
 //   audio-engine.js     engine and widgets
 //   limiter-worklet.js  AudioWorklet processor, loaded by the engine with addModule()
-//   storage.js          IndexedDB settings (ADR-0004)
+//   storage.js          IndexedDB settings, sessions and results (ADR-0004)
+//   shortcuts.js        page-wide keyboard shortcuts for exercises
 export default defineConfig({
   build: {
     lib: {
@@ -11,6 +12,7 @@ export default defineConfig({
         'audio-engine': 'src/index.ts',
         'limiter-worklet': 'src/limiter-worklet.ts',
         storage: 'src/storage.ts',
+        shortcuts: 'src/shortcuts.ts',
       },
       formats: ['es'],
       fileName: (_format, name) => `${name}.js`,

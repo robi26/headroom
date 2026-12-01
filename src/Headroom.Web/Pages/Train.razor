@@ -1,7 +1,117 @@
 @page "/train"
+@inject TrainingService Training
+@inject ListeningSetupService Listening
+@inject NavigationManager Navigation
+@using System.Globalization
 
 <PageTitle>Exercises · Headroom</PageTitle>
 
-<span class="label">Train</span>
-<h1>Exercises</h1>
-<p class="muted">Frequency recognition and EQ boost/cut exercises arrive in milestone M2.</p>
+<div class="titles">
+    <span class="label path-a">Train</span>
+    <h1>Test your ears with scored exercises</h1>
+    <p class="muted intro">Ten questions per session. The spectrum stays hidden until you answer; then the result shows what you heard, and one click opens it in Explore.</p>
+</div>
+
+@if (!Listening.IsConfigured)
+{
+    <ListeningNotice />
+}
+
+@if (Training.Active is { IsFinished: false } active)
+{
+    <section class="card resume" aria-labelledby="resume-title">
+        <div>
+            <h2 id="resume-title">Session in progress</h2>
+            <p class="muted">@ExerciseCatalog.Name(active.Level.Kind) · level @active.Level.Number · @active.AnsweredCount of @active.Questions.Count answered · @active.Points points</p>
+        </div>
+        <div class="toolbar">
+            <a id="resume" class="btn primary" href="@($"train/{ExerciseCatalog.Slug(active.Level.Kind)}")">Continue</a>
+            <button type="button" class="btn" @onclick="Training.End">Discard</button>
+        </div>
+    </section>
+}
+
+<div class="exercises">
+    @foreach (var kind in ExerciseCatalog.Kinds)
+    {
+        var selected = SelectedLevel(kind);
+        var slug = ExerciseCatalog.Slug(kind);
+        <section class="card exercise" aria-labelledby="@($"{slug}-title")">
+            <div class="exercise-head">
+                <h2 id="@($"{slug}-title")">@ExerciseCatalog.Name(kind)</h2>
+                <p class="muted">@ExerciseCatalog.Description(kind)</p>
+            </div>
+            <div class="levels" role="group" aria-label="@($"{ExerciseCatalog.Name(kind)} level")">
+                @foreach (var level in ExerciseCatalog.Levels(kind))
+                {
+                    var l = level;
+                    <button type="button" class="level" aria-pressed="@(l.Number == selected.Number ? "true" : "false")" @onclick="() => _selected[kind] = l.Number">
+                        <span class="mono level-number">@l.Number</span>
+                        <span class="level-text">@l.Summary</span>
+                        @if (Best(kind, l.Number) is { } best)
+                        {
+                            <span class="mono best" title="Best complete session">@Percent(best)</span>
+                        }
+                    </button>
+                }
+            </div>
+            <button type="button" id="@($"start-{slug}")" class="btn primary" @onclick="() => StartAsync(selected)">Start level @selected.Number</button>
+        </section>
+    }
+</div>
+
+@if (_recent is { Count: > 0 })
+{
+    <section class="recent" aria-labelledby="recent-title">
+        <h2 id="recent-title">Recent sessions</h2>
+        <table class="mono">
+            <thead><tr><th scope="col">When</th><th scope="col">Exercise</th><th scope="col">Level</th><th scope="col" class="num">Answered</th><th scope="col" class="num">Score</th></tr></thead>
+            <tbody>
+                @foreach (var s in _recent)
+                {
+                    <tr>
+                        <td>@s.CreatedAt.ToLocalTime().ToString("d MMM, HH:mm", CultureInfo.InvariantCulture)</td>
+                        <td>@ExerciseCatalog.Name(s.Kind)</td>
+                        <td>@s.Level</td>
+                        <td class="num">@s.Answered / @s.QuestionCount</td>
+                        <td class="num">@(s.MaxPoints == 0 ? "–" : Percent(s.Accuracy))</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <p class="muted small">Statistics per band follow in a later milestone. Everything stays in this browser.</p>
+    </section>
+}
+
+@code {
+    private const int RecentCount = 8;
+
+    private readonly Dictionary<ExerciseKind, int> _selected = [];
+    private IReadOnlyList<SessionRecord>? _recent;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Listening.LoadAsync();
+        _recent = await Training.RecentSessionsAsync(RecentCount);
+        foreach (var kind in ExerciseCatalog.Kinds)
+        {
+            // Start where the last session of this exercise was.
+            _selected[kind] = _recent.FirstOrDefault(s => s.Kind == kind)?.Level ?? 1;
+        }
+    }
+
+    private ExerciseLevel SelectedLevel(ExerciseKind kind) =>
+        ExerciseCatalog.Level(kind, _selected.GetValueOrDefault(kind, 1));
+
+    /// <summary>Best accuracy of a complete session among the recent ones.</summary>
+    private double? Best(ExerciseKind kind, int level) =>
+        _recent?.Where(s => s.Kind == kind && s.Level == level && s.IsComplete).Select(s => (double?)s.Accuracy).Max();
+
+    private async Task StartAsync(ExerciseLevel level)
+    {
+        await Training.StartAsync(level);
+        Navigation.NavigateTo($"train/{ExerciseCatalog.Slug(level.Kind)}");
+    }
+
+    private static string Percent(double accuracy) => $"{Math.Round(accuracy * 100).ToString(CultureInfo.InvariantCulture)} %";
+}

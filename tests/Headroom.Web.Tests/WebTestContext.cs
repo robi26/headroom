@@ -5,6 +5,7 @@ using Headroom.Web.Experiments;
 using Headroom.Web.Listening;
 using Headroom.Web.Storage;
 using Headroom.Web.Tests.Fakes;
+using Headroom.Web.Training;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Headroom.Web.Tests;
@@ -19,11 +20,18 @@ public abstract class WebTestContext : BunitContext
         Services.AddSingleton(TimeProvider.System);
         Services.AddSingleton<ListeningSetupService>();
         Services.AddSingleton<IExperimentCatalog, FileExperimentCatalog>();
+        Services.AddSingleton<IProgressStore>(Progress);
+        Services.AddSingleton<TrainingService>();
+
+        // Keyboard shortcuts import their own module; its calls need no answers in tests.
+        JSInterop.SetupModule("./js/shortcuts.js").Mode = JSRuntimeMode.Loose;
     }
 
     protected FakeAudioEngine Engine { get; } = new();
 
     protected FakeSettingsStore Store { get; } = new();
+
+    protected FakeProgressStore Progress { get; } = new();
 
     /// <summary>Stores a listening setup, as if the user had done the setup before.</summary>
     protected void GivenListeningSetup(PlaybackDevice device = PlaybackDevice.Headphones, double levelDb = -9)

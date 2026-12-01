@@ -180,6 +180,27 @@ describe('AudioEngine graph and controls', () => {
     expect(DEFAULT_OUTPUT_DB).toBe(-6);
   });
 
+  it('applies the level match to path B only, and only while B is heard', async () => {
+    engine.setLevelMatch(-3);
+    engine.setMonitor('b');
+    await engine.prepare();
+    // Built in this order: input, gainA, gainB, master.
+    const [, gainA, gainB] = ctx.gains;
+    expect(gainA!.gain.value).toBe(0);
+    expect(gainB!.gain.value).toBeCloseTo(dbToGain(-3), 9);
+
+    engine.setMonitor('a');
+    expect(gainA!.gain.value).toBe(1);
+    expect(gainB!.gain.value).toBe(0);
+
+    engine.setLevelMatch(-100);
+    engine.setMonitor('b');
+    expect(gainB!.gain.value).toBeCloseTo(dbToGain(-24), 9);
+
+    engine.setLevelMatch(0);
+    expect(gainB!.gain.value).toBe(1);
+  });
+
   it('glides a playing tone to a new frequency without a new voice', async () => {
     await engine.start();
     await engine.setSource({ kind: 'sine', frequencyHz: 440 });

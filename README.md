@@ -42,7 +42,7 @@ Or run without inotify (more CPU): `DOTNET_USE_POLLING_FILE_WATCHER=1 dotnet wat
 
 | Path | What |
 |---|---|
-| `src/Headroom.Core` | Domain logic: frequencies, processor specs, later exercises and scoring |
+| `src/Headroom.Core` | Domain logic: frequencies, processor specs, exercises, scoring, loudness matching |
 | `src/Headroom.Web` | Blazor WebAssembly PWA: pages, components, styling |
 | `src/audio-engine` | TypeScript Web Audio engine |
 | `tests/` | xUnit and bUnit tests; `tests/e2e` browser smoke test |
