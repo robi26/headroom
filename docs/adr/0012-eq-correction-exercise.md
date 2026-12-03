@@ -1,6 +1,6 @@
 # 0012. EQ correction exercise
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 - Amends: ADR-0007, ADR-0008
 

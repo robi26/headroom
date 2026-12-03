@@ -1,6 +1,6 @@
 # 0013. Front-of-house focus: ring out and high-pass exercises
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 - Amends: ADR-0007, ADR-0003
 

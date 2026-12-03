@@ -1,6 +1,6 @@
 # 0014. Localisation: English and German
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 
 ## Context
