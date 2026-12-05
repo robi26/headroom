@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Headroom.Core.Progress;
 using Headroom.Core.Training;
 using Microsoft.JSInterop;
 
@@ -20,6 +22,15 @@ public sealed class JsProgressStore(IJSRuntime js) : IProgressStore, IAsyncDispo
 
     public async Task<IReadOnlyList<ResultRecord>> GetResultsAsync(Guid sessionId) =>
         await (await _module.GetAsync()).InvokeAsync<ResultRecord[]>("getSessionResults", sessionId);
+
+    /// <summary>Answers come back as JSON, so each is read as the record type its kind names.</summary>
+    public async Task<ProgressData> GetAllAsync()
+    {
+        var module = await _module.GetAsync();
+        var sessions = await module.InvokeAsync<SessionRecord[]>("getAllSessions");
+        var answers = await module.InvokeAsync<JsonElement[]>("getAllResults");
+        return new ProgressData(sessions, AnswerRecords.Parse(answers));
+    }
 
     public ValueTask DisposeAsync() => _module.DisposeAsync();
 }

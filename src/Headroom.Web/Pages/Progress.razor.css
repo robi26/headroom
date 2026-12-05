@@ -1,0 +1,162 @@
+.totals,
+.figures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-5);
+    margin: 0;
+}
+
+.totals {
+    margin: var(--space-5) 0;
+}
+
+.totals div,
+.figures div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+dd {
+    margin: 0;
+    font-size: var(--text-xl);
+}
+
+.figures dd {
+    font-size: var(--text-l);
+}
+
+.empty,
+.weak,
+.exercise {
+    padding: 20px 22px;
+}
+
+.empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin-top: var(--space-5);
+}
+
+.empty h2,
+.weak h2,
+.exercise h2 {
+    margin: 0;
+}
+
+.weak {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+}
+
+.weak ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.spot {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-m);
+    background: var(--panel-2);
+}
+
+.spot-title {
+    font-size: var(--text-m);
+}
+
+.spot-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    margin-top: var(--space-1);
+}
+
+.exercises {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: var(--space-4);
+    margin-bottom: var(--space-5);
+}
+
+.exercise {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.exercise-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.trend {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+}
+
+.trend svg {
+    width: 100%;
+    height: 56px;
+    border-radius: var(--radius-s);
+    background: var(--plot);
+}
+
+.trend .mid {
+    stroke: var(--line);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+.trend polyline {
+    fill: none;
+    stroke: var(--b);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.regions {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-s);
+}
+
+.regions th,
+.regions td {
+    padding: var(--space-1) 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+}
+
+.regions th {
+    color: var(--label);
+    font-weight: 600;
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.regions .num {
+    text-align: right;
+}
+
+.exercise p {
+    margin: 0;
+}

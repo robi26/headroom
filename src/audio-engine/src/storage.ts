@@ -116,6 +116,16 @@ export async function getSessionResults(sessionId: string): Promise<ResultRecord
   return results.sort((a, b) => Number(a['questionIndex']) - Number(b['questionIndex']));
 }
 
+/** Every session, oldest first (for statistics). */
+export async function getAllSessions(): Promise<StoredRecord[]> {
+  return (await open()).getAllFromIndex('sessions', 'createdAt');
+}
+
+/** Every answer of every exercise, oldest first (for statistics; .NET parses them by their kind). */
+export async function getAllResults(): Promise<ResultRecord[]> {
+  return (await open()).getAllFromIndex('results', 'createdAt');
+}
+
 /**
  * Errors of importTrack carry a code .NET turns into text in the user's language (ADR-0014):
  * "headroom:<code>:<detail>".

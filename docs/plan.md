@@ -42,7 +42,7 @@ It starts with frequencies and EQ; compressors come later. Decisions are recorde
 - Spectrogram in Explore.
 
 ### M4: Progress and polish
-- Stats: accuracy per band, history, weak spots linked to guided experiments.
+- Stats (Progress page, in progress): points per exercise with a trend over the last 20 sessions, exact answers per octave band, ring out per frequency region with time, missed cuts and where first cuts land, high-pass distance and bias; weak spots (at least 4 answers) link to the band in Explore or a guided experiment. Period: 7 days, 30 days or all. Thresholds live in `ProgressStats` (tuning, ADR-0007).
 - Export/import of progress, persistent storage request.
 - PWA offline install, accessibility pass, mobile layout.
 

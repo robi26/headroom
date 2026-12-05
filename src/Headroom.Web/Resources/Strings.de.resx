@@ -823,9 +823,6 @@
   <data name="Progress.Question" xml:space="preserve">
     <value>Frage {0}: {1}</value>
   </data>
-  <data name="Progress.Soon" xml:space="preserve">
-    <value>Statistiken pro Band und der Verlauf deiner Levels kommen mit Meilenstein M4.</value>
-  </data>
   <data name="Ring.Above" xml:space="preserve">
     <value>{0} darüber</value>
   </data>
@@ -1021,6 +1018,165 @@
   <data name="Source.YourTrack" xml:space="preserve">
     <value>Dein Track</value>
   </data>
+  <data name="Stats.All" xml:space="preserve">
+    <value>Alles</value>
+  </data>
+  <data name="Stats.AverageOff" xml:space="preserve">
+    <value>Abweichung im Schnitt</value>
+  </data>
+  <data name="Stats.BandAria" xml:space="preserve">
+    <value>{0}: {1} von {2} Antworten genau</value>
+  </data>
+  <data name="Stats.BandTitle" xml:space="preserve">
+    <value>{0} · {1} genau erkannt</value>
+  </data>
+  <data name="Stats.BandsLabel" xml:space="preserve">
+    <value>Genau erkannt, pro Oktavband</value>
+  </data>
+  <data name="Stats.BoostsCuts" xml:space="preserve">
+    <value>Boosts erkannt: {0} · Cuts erkannt: {1}</value>
+  </data>
+  <data name="Stats.ConfusedWith" xml:space="preserve">
+    <value>Am häufigsten verwechselt mit {0}.</value>
+  </data>
+  <data name="Stats.CutsText" xml:space="preserve">
+    <value>Cuts erkennst du deutlich seltener als Boosts. Ein Cut nimmt etwas weg: Hör darauf, was fehlt, nicht was hervorsticht.</value>
+  </data>
+  <data name="Stats.CutsTitle" xml:space="preserve">
+    <value>Cuts · {0} erkannt</value>
+  </data>
+  <data name="Stats.EmptyPeriodText" xml:space="preserve">
+    <value>Wähl einen längeren Zeitraum oder trainier eine Runde.</value>
+  </data>
+  <data name="Stats.EmptyPeriodTitle" xml:space="preserve">
+    <value>In diesem Zeitraum kein Training</value>
+  </data>
+  <data name="Stats.EmptyText" xml:space="preserve">
+    <value>Beantworte ein paar Fragen im Training. Jede Antwort wird hier gezählt, pro Band und pro Übung, und deine Schwachstellen erscheinen, sobald genug da ist.</value>
+  </data>
+  <data name="Stats.EmptyTitle" xml:space="preserve">
+    <value>Noch nichts zu zeigen</value>
+  </data>
+  <data name="Stats.FirstCutBias" xml:space="preserve">
+    <value>Dein erster Cut liegt im Schnitt {0} zu {1}</value>
+  </data>
+  <data name="Stats.GoTrain" xml:space="preserve">
+    <value>Zum Training</value>
+  </data>
+  <data name="Stats.Heading" xml:space="preserve">
+    <value>So steht es um deine Ohren</value>
+  </data>
+  <data name="Stats.High" xml:space="preserve">
+    <value>hoch</value>
+  </data>
+  <data name="Stats.HighPassBiasLine" xml:space="preserve">
+    <value>Du setzt den HPF im Schnitt {0} zu {1}</value>
+  </data>
+  <data name="Stats.HpfHighText" xml:space="preserve">
+    <value>Zu hoch macht den Kanal dünn. Hör auf den Körper, den du wegnimmst, nicht nur auf das Rumpeln.</value>
+  </data>
+  <data name="Stats.HpfLowText" xml:space="preserve">
+    <value>Zu tief lässt Rumpeln und Bühnengeräusche drin. Hör auf die tiefste Oktave des Kanals.</value>
+  </data>
+  <data name="Stats.LegendFew" xml:space="preserve">
+    <value>Weniger als {0} Antworten</value>
+  </data>
+  <data name="Stats.LegendGood" xml:space="preserve">
+    <value>Die Hälfte oder mehr</value>
+  </data>
+  <data name="Stats.LegendWeak" xml:space="preserve">
+    <value>Weniger als die Hälfte: Schwachstelle</value>
+  </data>
+  <data name="Stats.ListenBoost" xml:space="preserve">
+    <value>Einen Boost bei {0} im EQ anhören</value>
+  </data>
+  <data name="Stats.ListenTone" xml:space="preserve">
+    <value>{0} im Tongenerator anhören</value>
+  </data>
+  <data name="Stats.LocalNote" xml:space="preserve">
+    <value>Alles wird in diesem Browser gezählt; nichts wird irgendwohin gesendet.</value>
+  </data>
+  <data name="Stats.Low" xml:space="preserve">
+    <value>tief</value>
+  </data>
+  <data name="Stats.MedianTime" xml:space="preserve">
+    <value>Typische Zeit</value>
+  </data>
+  <data name="Stats.MissedCuts" xml:space="preserve">
+    <value>Cuts daneben pro Feedback</value>
+  </data>
+  <data name="Stats.Month" xml:space="preserve">
+    <value>30 Tage</value>
+  </data>
+  <data name="Stats.NoWeakSpots" xml:space="preserve">
+    <value>Zurzeit keine Schwachstellen. Ein Band oder eine Gewohnheit erscheint hier, sobald es mindestens {0} Antworten gibt und mehr als die Hälfte danebengeht.</value>
+  </data>
+  <data name="Stats.Period" xml:space="preserve">
+    <value>Zeitraum</value>
+  </data>
+  <data name="Stats.PointsShare" xml:space="preserve">
+    <value>Punkte</value>
+  </data>
+  <data name="Stats.Pulled" xml:space="preserve">
+    <value>Rausgezogen</value>
+  </data>
+  <data name="Stats.Questions" xml:space="preserve">
+    <value>Fragen</value>
+  </data>
+  <data name="Stats.Region" xml:space="preserve">
+    <value>Bereich</value>
+  </data>
+  <data name="Stats.RegionText" xml:space="preserve">
+    <value>Feedbacks in diesem Bereich entwischen oft. Fahr auf Pink Noise einen schmalen Boost durch den Bereich, um seine Frequenzen kennenzulernen.</value>
+  </data>
+  <data name="Stats.RegionTitle" xml:space="preserve">
+    <value>Feedback {0}–{1} · {2} rausgezogen</value>
+  </data>
+  <data name="Stats.RegionsCaption" xml:space="preserve">
+    <value>Feedback nach Frequenzbereich</value>
+  </data>
+  <data name="Stats.RingHighText" xml:space="preserve">
+    <value>Du hörst Feedbacks tendenziell höher, als sie sind. Vergleich einen Ton mit der Oktave darunter.</value>
+  </data>
+  <data name="Stats.RingLowText" xml:space="preserve">
+    <value>Du hörst Feedbacks tendenziell tiefer, als sie sind. Vergleich einen Ton mit der Oktave darüber.</value>
+  </data>
+  <data name="Stats.Rings" xml:space="preserve">
+    <value>Feedbacks</value>
+  </data>
+  <data name="Stats.Scattered" xml:space="preserve">
+    <value>Die falschen Antworten sind verstreut: Lern zuerst das Band selbst kennen.</value>
+  </data>
+  <data name="Stats.Sessions" xml:space="preserve">
+    <value>Sessions</value>
+  </data>
+  <data name="Stats.TrainThis" xml:space="preserve">
+    <value>Das trainieren</value>
+  </data>
+  <data name="Stats.TrendLabel" xml:space="preserve">
+    <value>Punkte in deinen letzten {0} Sessions: von {1} bis {2}</value>
+  </data>
+  <data name="Stats.TryAnExperiment" xml:space="preserve">
+    <value>Probier das geführte Experiment</value>
+  </data>
+  <data name="Stats.TryExperiment" xml:space="preserve">
+    <value>Probier: {0}</value>
+  </data>
+  <data name="Stats.Unavailable" xml:space="preserve">
+    <value>Dein Fortschritt konnte nicht gelesen werden: {0}</value>
+  </data>
+  <data name="Stats.UpToLevel" xml:space="preserve">
+    <value>bis Level {0}</value>
+  </data>
+  <data name="Stats.Weak" xml:space="preserve">
+    <value>Schwachstelle</value>
+  </data>
+  <data name="Stats.WeakSpots" xml:space="preserve">
+    <value>Schwachstellen</value>
+  </data>
+  <data name="Stats.Week" xml:space="preserve">
+    <value>7 Tage</value>
+  </data>
   <data name="Summary.GettingThere" xml:space="preserve">
     <value>{0} %: auf gutem Weg</value>
   </data>
@@ -1151,7 +1307,7 @@
     <value>Letzte Sessions</value>
   </data>
   <data name="Train.RecentNote" xml:space="preserve">
-    <value>Statistiken pro Band folgen in einem späteren Meilenstein. Alles bleibt in diesem Browser.</value>
+    <value>Statistiken pro Band und deine Schwachstellen findest du unter «Fortschritt». Alles bleibt in diesem Browser.</value>
   </data>
   <data name="Train.ResumeLine" xml:space="preserve">
     <value>{0} · Level {1} · {2} von {3} beantwortet · {4} Punkte</value>

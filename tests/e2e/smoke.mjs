@@ -396,6 +396,16 @@ try {
   await waitFor('recent sessions', () => text('.recent'));
   await screenshot('train');
 
+  // 9b. Progress (M4): the answers above are counted from IndexedDB, per exercise
+  await go('/progress');
+  const totals = await waitFor('progress totals', () => text('#stats-totals'));
+  const cards = await exec("return [...document.querySelectorAll('.exercise h2')].map((h) => h.textContent.trim())");
+  check('progress: every exercise answered above has its card', ['EQ boost/cut ID', 'EQ correction', 'Ring out', 'High-pass'].every((n) => cards.includes(n)), { totals, cards });
+  check('progress: the band chart shows the band that was asked', (await exec("return document.querySelectorAll('#stats-card-eq-band .band').length")) >= 1);
+  check('progress: the ring out regions are listed', ((await text('#stats-card-ring-out .regions')) ?? '').includes('Hz'), await text('#stats-card-ring-out .regions'));
+  check('progress: no Blazor error', !(await blazorError()));
+  await screenshot('progress');
+
   // 10. German (ADR-0014): switch in the header; the page reloads in German and keeps it after a reload
   const switchLanguage = (code) => exec("const s = document.querySelector('.language select'); s.value = arguments[0]; s.dispatchEvent(new Event('change', { bubbles: true }));", [code]);
   await go('/train');
