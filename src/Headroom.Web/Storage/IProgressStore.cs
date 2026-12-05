@@ -1,3 +1,4 @@
+using Headroom.Core.Progress;
 using Headroom.Core.Training;
 
 namespace Headroom.Web.Storage;
@@ -16,4 +17,7 @@ public interface IProgressStore
 
     /// <summary>The answers of one session, in question order.</summary>
     Task<IReadOnlyList<ResultRecord>> GetResultsAsync(Guid sessionId);
+
+    /// <summary>Every session and every answer of every exercise, for statistics.</summary>
+    Task<ProgressData> GetAllAsync();
 }

@@ -1,0 +1,80 @@
+.band-bars {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    gap: var(--space-2);
+    align-items: end;
+}
+
+.band {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.value {
+    font-size: var(--text-xs);
+    color: var(--muted);
+}
+
+.bar {
+    display: flex;
+    align-items: flex-end;
+    width: 100%;
+    max-width: 36px;
+    height: 96px;
+    border-radius: var(--radius-s) var(--radius-s) 2px 2px;
+    background: var(--panel-2);
+    overflow: hidden;
+}
+
+.bar i {
+    display: block;
+    width: 100%;
+    background: var(--good);
+}
+
+.weak .bar i {
+    background: var(--near);
+}
+
+.few .bar i {
+    background: var(--line-strong);
+}
+
+.name {
+    font-size: var(--text-s);
+}
+
+.count {
+    font-size: var(--text-xs);
+    color: var(--label);
+}
+
+.weak .count {
+    color: var(--near);
+    font-weight: 600;
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    margin: var(--space-2) 0 0;
+}
+
+.legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.key {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+.key.good { background: var(--good); }
+.key.weak { background: var(--near); }
+.key.few { background: var(--line-strong); }

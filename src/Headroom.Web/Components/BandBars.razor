@@ -1,0 +1,35 @@
+@using System.Globalization
+@using Headroom.Core.Progress
+
+@* Share of exact answers per octave band (Progress page). Weak bands are marked with text as well as colour. *@
+<div class="band-bars" role="list" aria-label="@L["Stats.BandsLabel"]">
+    @foreach (var band in Bands)
+    {
+        var weak = band.Count >= ProgressStats.MinAnswers && band.Share < ProgressStats.WeakShare;
+        var few = band.Count < ProgressStats.MinAnswers;
+        <div role="listitem" class="band @(weak ? "weak" : few ? "few" : "good")"
+             aria-label="@Aria(band, weak)">
+            <span class="mono value" aria-hidden="true">@Percent(band.Share)</span>
+            <span class="bar" aria-hidden="true"><i style="height: @Height(band.Share)"></i></span>
+            <span class="mono name" aria-hidden="true">@band.Band.Label</span>
+            <span class="mono count" aria-hidden="true">@(weak ? "!" : "")@band.Count×</span>
+        </div>
+    }
+</div>
+<p class="legend muted small">
+    <span><i class="key good" aria-hidden="true"></i>@L["Stats.LegendGood"]</span>
+    <span><i class="key weak" aria-hidden="true"></i>! @L["Stats.LegendWeak"]</span>
+    <span><i class="key few" aria-hidden="true"></i>@L["Stats.LegendFew", ProgressStats.MinAnswers]</span>
+</p>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<BandAccuracy> Bands { get; set; } = [];
+
+    private string Aria(BandAccuracy band, bool weak) =>
+        L["Stats.BandAria", band.Band.Label, band.Exact, band.Count] + (weak ? $" · {L["Stats.Weak"]}" : "");
+
+    private static string Percent(double share) => $"{Math.Round(share * 100):0} %";
+
+    /// <summary>At least a sliver, so a band at 0 % still shows where its bar would be.</summary>
+    private static string Height(double share) => $"{Math.Max(2, share * 100).ToString("0.#", CultureInfo.InvariantCulture)}%";
+}
