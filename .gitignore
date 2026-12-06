@@ -22,3 +22,6 @@ tests/e2e/artifacts/
 tests/e2e/.profiles/
 tests/e2e/.profiles-offline/
 tests/e2e/.publish/
+
+# Deploy (deploy/deploy.py)
+deploy/.publish/

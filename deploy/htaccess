@@ -1,0 +1,51 @@
+# Headroom on the cPanel host (LiteSpeed, reads Apache .htaccess). Uploaded as .htaccess by deploy.py (ADR-0016).
+
+Options -Indexes
+DirectoryIndex index.html
+
+AddType application/wasm .wasm
+AddType application/octet-stream .dat .blat
+AddType application/manifest+json .webmanifest
+AddType font/woff2 .woff2
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # dotnet publish writes name.br and name.gz next to each file: send those when the browser takes them.
+  RewriteCond %{HTTP:Accept-Encoding} br
+  RewriteCond %{REQUEST_FILENAME}.br -f
+  RewriteRule ^(.+)$ $1.br [L]
+  RewriteCond %{HTTP:Accept-Encoding} gzip
+  RewriteCond %{REQUEST_FILENAME}.gz -f
+  RewriteRule ^(.+)$ $1.gz [L]
+
+  # The precompressed files keep the type of the original and must not be compressed again.
+  RewriteRule \.(html)\.(br|gz)$ - [T=text/html;charset=utf-8,E=no-gzip:1]
+  RewriteRule \.(js|mjs)\.(br|gz)$ - [T=text/javascript,E=no-gzip:1]
+  RewriteRule \.css\.(br|gz)$ - [T=text/css,E=no-gzip:1]
+  RewriteRule \.json\.(br|gz)$ - [T=application/json,E=no-gzip:1]
+  RewriteRule \.wasm\.(br|gz)$ - [T=application/wasm,E=no-gzip:1]
+  RewriteRule \.webmanifest\.(br|gz)$ - [T=application/manifest+json,E=no-gzip:1]
+  RewriteRule \.(dat|blat)\.(br|gz)$ - [T=application/octet-stream,E=no-gzip:1]
+  RewriteRule \.(txt|map)\.(br|gz)$ - [T=text/plain,E=no-gzip:1]
+
+  # Client-side routes (/train, /progress, …): every path that is not a file is the app.
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "\.br$">
+    Header set Content-Encoding br
+    Header append Vary Accept-Encoding
+  </FilesMatch>
+  <FilesMatch "\.gz$">
+    Header set Content-Encoding gzip
+    Header append Vary Accept-Encoding
+  </FilesMatch>
+  # Always ask the server whether a file changed (cheap 304s); the service worker keeps the app offline.
+  Header set Cache-Control "no-cache"
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "no-referrer"
+</IfModule>

@@ -28,3 +28,4 @@ We record every significant decision as an ADR. Format is a light [MADR](https:/
 | 0013 | [Front-of-house focus: ring out and high-pass exercises](0013-foh-focus-ring-out-and-high-pass.md) | Accepted |
 | 0014 | [Localisation: English and German](0014-localization.md) | Accepted |
 | 0015 | [Installed app, updates, keeping the data, and standing accessibility and phone checks](0015-installed-app-and-standing-checks.md) | Proposed |
+| 0016 | [Hosting: static files on the existing cPanel host](0016-hosting.md) | Proposed |
