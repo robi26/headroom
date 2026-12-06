@@ -55,7 +55,7 @@ It starts with frequencies and EQ; compressors come later. Decisions are recorde
 
 ## Open questions
 
-- **Hosting** for the static app: Azure Static Web Apps, cPanel hosting, or self-hosted (needs an ADR before the first public deploy).
+- ~~**Hosting**~~: decided 2026-12-06, the cPanel host at https://headroom.steigis.ch, deployed by GitHub Actions after CI passes on `main` (`deploy/deploy.py`, ADR-0016).
 - **Target devices**: is phone use a first-class goal (layout and touch controls from M1), or desktop first?
 - ~~**Languages**~~: decided 2026-12-01, English and German, more possible (ADR-0014).
 - **Audience**: self-learners only, or should teachers be able to give tests to a class later? (affects the sync ADR)
