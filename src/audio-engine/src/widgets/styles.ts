@@ -12,7 +12,7 @@ const CSS = `
 .hr-plot__node:active { cursor: grabbing; }
 .hr-plot__node:focus-visible { outline: none; }
 .hr-plot__node span { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 600 12px var(--font-mono); background: var(--panel-2); border: 2px solid var(--band, var(--muted)); color: var(--band, var(--text)); transition: transform 120ms; }
-.hr-plot__node[aria-selected="true"] span { width: 30px; height: 30px; background: var(--band, var(--b)); border-color: var(--band, var(--b)); color: var(--on-band, var(--on-b)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--band, var(--b)) 22%, transparent); }
+.hr-plot__node[aria-current="true"] span { width: 30px; height: 30px; background: var(--band, var(--b)); border-color: var(--band, var(--b)); color: var(--on-band, var(--on-b)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--band, var(--b)) 22%, transparent); }
 .hr-plot__node:focus-visible span { outline: 2px solid var(--focus); outline-offset: 3px; }
 .hr-plot__marker { position: absolute; transform: translateX(-50%); padding: 2px 7px; border-radius: 6px; background: var(--panel-2); border: 1px solid currentColor; font: 500 11px var(--font-mono); white-space: nowrap; pointer-events: none; }
 .hr-meter { display: flex; align-items: center; gap: 10px; }

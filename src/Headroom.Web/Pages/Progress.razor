@@ -150,6 +150,11 @@ else if (_report is { } report)
     <p class="muted small">@L["Stats.LocalNote"]</p>
 }
 
+@if (_data is not null)
+{
+    <StorageCard />
+}
+
 @code {
     private enum StatsPeriod { Week, Month, All }
 

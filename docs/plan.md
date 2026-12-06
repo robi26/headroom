@@ -42,9 +42,11 @@ It starts with frequencies and EQ; compressors come later. Decisions are recorde
 - Spectrogram in Explore.
 
 ### M4: Progress and polish
-- Stats (Progress page, in progress): points per exercise with a trend over the last 20 sessions, exact answers per octave band, ring out per frequency region with time, missed cuts and where first cuts land, high-pass distance and bias; weak spots (at least 4 answers) link to the band in Explore or a guided experiment. Period: 7 days, 30 days or all. Thresholds live in `ProgressStats` (tuning, ADR-0007).
-- Export/import of progress, persistent storage request.
-- PWA offline install, accessibility pass, mobile layout.
+- Stats (Progress page, done): points per exercise with a trend over the last 20 sessions, exact answers per octave band, ring out per frequency region with time, missed cuts and where first cuts land, high-pass distance and bias; weak spots (at least 4 answers) link to the band in Explore or a guided experiment. Period: 7 days, 30 days or all. Thresholds live in `ProgressStats` (tuning, ADR-0007).
+- Persistent storage request (done): "Your data" on Progress shows whether the browser keeps the data and asks it to (ADR-0015).
+- PWA (done): works offline (fonts included), "a new version is ready" notice that never reloads unasked, install button where the browser offers it (ADR-0015).
+- Accessibility pass and mobile layout (done): axe-core and a 390 px phone check run on every screen in the browser tests; two-row header on phones (ADR-0015).
+- Still open: export/import of progress as a JSON file (ADR-0004).
 
 ### Later
 - Compressors: Explore first (transfer curve, gain reduction meter, envelope scope), then exercises. Needs an ADR: custom AudioWorklet compressor vs DynamicsCompressorNode.

@@ -141,10 +141,11 @@ else
                 {
                     var index = i;
                     var band = _session.AnswerBands[i];
-                    <button type="button" class="key" aria-pressed="@Pressed(_band == index)" aria-label="@L["Exercise.BandAria", AudioFormat.Hz(band.CenterHz)]"
+                    @* The name starts with the visible label, so "click 1k" works with voice control. *@
+                    <button type="button" class="key" aria-pressed="@Pressed(_band == index)"
                             @onclick="() => PickBand(index)">
                         <span class="slot" aria-hidden="true"></span>
-                        <span class="mono">@band.Label</span>
+                        <span class="mono">@band.Label</span><span class="sr-only">, @L["Exercise.BandAria", AudioFormat.Hz(band.CenterHz)]</span>
                     </button>
                 }
             </div>

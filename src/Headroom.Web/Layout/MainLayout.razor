@@ -3,6 +3,7 @@
 @inject Headroom.Web.Listening.ListeningSetupService Listening
 @inject LanguageService Language
 @inject Headroom.Web.Training.TrainingService Training
+@inject IPlatform Platform
 
 <a class="skip-link" href="#main">@L["Layout.SkipToContent"]</a>
 
@@ -24,7 +25,7 @@
     </nav>
     <a class="chip listening @(Listening.IsConfigured ? "" : "unset")" href="setup">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 14v-2a9 9 0 0 1 18 0v2"></path><rect x="3" y="14" width="4" height="7" rx="1.5"></rect><rect x="17" y="14" width="4" height="7" rx="1.5"></rect></svg>
-        @(Listening.Current is { } setup ? L["Layout.LevelSet", L[$"Device.{setup.Device}"]] : L["Layout.SetLevel"])
+        <span class="listening-text">@(Listening.Current is { } setup ? L["Layout.LevelSet", L[$"Device.{setup.Device}"]] : L["Layout.SetLevel"])</span>
     </a>
     <label class="language">
         <span class="sr-only">@L["Layout.Language"]</span>
@@ -49,6 +50,15 @@
     </div>
 }
 
+@if (Platform.UpdateReady)
+{
+    @* A reload ends a session in progress, so the new version waits until the user chooses. *@
+    <div class="update-ready" role="status">
+        <p>@(Training.Current is { IsFinished: false } running ? L["Layout.UpdateReadySession", L.ExerciseName(running.Kind)] : L["Layout.UpdateReady"])</p>
+        <button type="button" id="update-reload" class="btn primary" @onclick="Platform.ApplyUpdateAsync">@L["Layout.UpdateReload"]</button>
+    </div>
+}
+
 <main id="main" class="page" tabindex="-1">
     @Body
 </main>
@@ -57,12 +67,25 @@
     protected override async Task OnInitializedAsync()
     {
         Listening.Changed += OnListeningChanged;
+        Platform.Changed += OnListeningChanged;
         await Listening.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Platform.StartAsync();
+        }
     }
 
     private void OnListeningChanged() => InvokeAsync(StateHasChanged);
 
-    public void Dispose() => Listening.Changed -= OnListeningChanged;
+    public void Dispose()
+    {
+        Listening.Changed -= OnListeningChanged;
+        Platform.Changed -= OnListeningChanged;
+    }
 
     /// <summary>What the switch shows; set back to the current language when a switch is cancelled.</summary>
     private string _shownLanguage = Languages.Current.Code;

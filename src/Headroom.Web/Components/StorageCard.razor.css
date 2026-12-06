@@ -1,0 +1,12 @@
+.storage {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: 20px 22px;
+}
+
+.storage h2,
+.storage p {
+    margin: 0;
+}

@@ -658,6 +658,18 @@
   <data name="Hpf.YoursDetail" xml:space="preserve">
     <value>With your HPF</value>
   </data>
+  <data name="Install.Button" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="Install.Done" xml:space="preserve">
+    <value>Headroom is installed. You find it with your other apps.</value>
+  </data>
+  <data name="Install.Text" xml:space="preserve">
+    <value>As an app it opens in its own window, works without a connection, and the browser is more likely to keep your progress.</value>
+  </data>
+  <data name="Install.Title" xml:space="preserve">
+    <value>Install Headroom</value>
+  </data>
   <data name="Layout.HomeLink" xml:space="preserve">
     <value>Headroom home</value>
   </data>
@@ -681,6 +693,15 @@
   </data>
   <data name="Layout.SkipToContent" xml:space="preserve">
     <value>Skip to content</value>
+  </data>
+  <data name="Layout.UpdateReady" xml:space="preserve">
+    <value>A new version of Headroom is ready.</value>
+  </data>
+  <data name="Layout.UpdateReadySession" xml:space="preserve">
+    <value>A new version of Headroom is ready. Reloading ends your «{0}» session; the answers so far are saved.</value>
+  </data>
+  <data name="Layout.UpdateReload" xml:space="preserve">
+    <value>Reload now</value>
   </data>
   <data name="Level.BandCount.10" xml:space="preserve">
     <value>10 octave bands</value>
@@ -1176,6 +1197,24 @@
   </data>
   <data name="Stats.Week" xml:space="preserve">
     <value>7 days</value>
+  </data>
+  <data name="Storage.Keep" xml:space="preserve">
+    <value>Ask the browser to keep them</value>
+  </data>
+  <data name="Storage.Kept" xml:space="preserve">
+    <value>This browser keeps your progress and tracks.</value>
+  </data>
+  <data name="Storage.MayClear" xml:space="preserve">
+    <value>This browser may delete your progress and tracks when space runs low.</value>
+  </data>
+  <data name="Storage.Refused" xml:space="preserve">
+    <value>The browser did not agree. Installing Headroom, or using it often, makes it more likely; Firefox asks you directly.</value>
+  </data>
+  <data name="Storage.Title" xml:space="preserve">
+    <value>Your data</value>
+  </data>
+  <data name="Storage.Usage" xml:space="preserve">
+    <value>They use {0} MB.</value>
   </data>
   <data name="Summary.GettingThere" xml:space="preserve">
     <value>{0} %: getting there</value>

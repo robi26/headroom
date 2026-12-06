@@ -37,7 +37,15 @@
         <button type="button" class="dismiss"><span aria-hidden="true">&times;</span><span class="sr-only"><span class="i18n-en">Dismiss</span><span class="i18n-de">Schliessen</span></span></button>
     </div>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
-    <script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>
+    <script>
+        navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });
+        // Chromium offers installing early, often before .NET runs: keep the offer for js/pwa.js.
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            window.headroomInstall = e;
+            window.dispatchEvent(new Event('headroom:installable'));
+        });
+    </script>
 </body>
 
 </html>

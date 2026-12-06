@@ -24,6 +24,7 @@ public abstract class WebTestContext : BunitContext
         Services.AddSingleton<IProgressStore>(Progress);
         Services.AddSingleton<TrainingService>();
         Services.AddSingleton<ITrackLibrary>(Tracks);
+        Services.AddSingleton<Platform.IPlatform>(Platform);
         Services.AddLocalization(options => options.ResourcesPath = "Resources");
         Services.AddSingleton<Localization.LanguageService>();
 
@@ -42,6 +43,8 @@ public abstract class WebTestContext : BunitContext
     protected FakeProgressStore Progress { get; } = new();
 
     protected FakeTrackLibrary Tracks { get; } = new();
+
+    protected FakePlatform Platform { get; } = new();
 
     /// <summary>Stores a listening setup, as if the user had done the setup before.</summary>
     protected void GivenListeningSetup(PlaybackDevice device = PlaybackDevice.Headphones, double levelDb = -9)

@@ -126,6 +126,30 @@ export async function getAllResults(): Promise<ResultRecord[]> {
   return (await open()).getAllFromIndex('results', 'createdAt');
 }
 
+/** Whether the browser keeps the data even when space runs low, and how much it holds. */
+export interface StorageStatus {
+  /** False where the browser has no Storage API (then nothing can be asked). */
+  supported: boolean;
+  persisted: boolean;
+  usageBytes: number;
+  quotaBytes: number;
+}
+
+export async function storageStatus(): Promise<StorageStatus> {
+  const storage = navigator.storage;
+  if (!storage?.persisted || !storage.estimate) return { supported: false, persisted: false, usageBytes: 0, quotaBytes: 0 };
+  const [persisted, estimate] = await Promise.all([storage.persisted(), storage.estimate()]);
+  return { supported: true, persisted, usageBytes: estimate.usage ?? 0, quotaBytes: estimate.quota ?? 0 };
+}
+
+/**
+ * Asks the browser to keep progress and tracks when space runs low (ADR-0004). Firefox asks the user;
+ * Chromium decides by itself, e.g. for an installed app. Returns whether the data is now kept.
+ */
+export async function requestPersistence(): Promise<boolean> {
+  return (await navigator.storage?.persist?.()) ?? false;
+}
+
 /**
  * Errors of importTrack carry a code .NET turns into text in the user's language (ADR-0014):
  * "headroom:<code>:<detail>".

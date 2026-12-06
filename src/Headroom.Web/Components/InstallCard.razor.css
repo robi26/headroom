@@ -1,0 +1,12 @@
+.install {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-5);
+}
+
+.install h2,
+.install p {
+    margin: 0;
+}

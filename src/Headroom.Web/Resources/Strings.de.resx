@@ -658,6 +658,18 @@
   <data name="Hpf.YoursDetail" xml:space="preserve">
     <value>Mit deinem HPF</value>
   </data>
+  <data name="Install.Button" xml:space="preserve">
+    <value>Installieren</value>
+  </data>
+  <data name="Install.Done" xml:space="preserve">
+    <value>Headroom ist installiert. Du findest es bei deinen anderen Apps.</value>
+  </data>
+  <data name="Install.Text" xml:space="preserve">
+    <value>Als App öffnet es sich in einem eigenen Fenster, funktioniert ohne Verbindung, und der Browser behält deinen Fortschritt eher.</value>
+  </data>
+  <data name="Install.Title" xml:space="preserve">
+    <value>Headroom installieren</value>
+  </data>
   <data name="Layout.HomeLink" xml:space="preserve">
     <value>Headroom-Startseite</value>
   </data>
@@ -681,6 +693,15 @@
   </data>
   <data name="Layout.SkipToContent" xml:space="preserve">
     <value>Zum Inhalt springen</value>
+  </data>
+  <data name="Layout.UpdateReady" xml:space="preserve">
+    <value>Eine neue Version von Headroom ist bereit.</value>
+  </data>
+  <data name="Layout.UpdateReadySession" xml:space="preserve">
+    <value>Eine neue Version von Headroom ist bereit. Neu laden beendet deine Session «{0}»; die bisherigen Antworten sind gespeichert.</value>
+  </data>
+  <data name="Layout.UpdateReload" xml:space="preserve">
+    <value>Jetzt neu laden</value>
   </data>
   <data name="Level.BandCount.10" xml:space="preserve">
     <value>10 Oktavbänder</value>
@@ -1176,6 +1197,24 @@
   </data>
   <data name="Stats.Week" xml:space="preserve">
     <value>7 Tage</value>
+  </data>
+  <data name="Storage.Keep" xml:space="preserve">
+    <value>Den Browser bitten, sie zu behalten</value>
+  </data>
+  <data name="Storage.Kept" xml:space="preserve">
+    <value>Dieser Browser behält deinen Fortschritt und deine Tracks.</value>
+  </data>
+  <data name="Storage.MayClear" xml:space="preserve">
+    <value>Dieser Browser darf deinen Fortschritt und deine Tracks löschen, wenn der Speicher knapp wird.</value>
+  </data>
+  <data name="Storage.Refused" xml:space="preserve">
+    <value>Der Browser hat nicht zugestimmt. Wenn du Headroom installierst oder oft nutzt, wird es wahrscheinlicher; Firefox fragt dich direkt.</value>
+  </data>
+  <data name="Storage.Title" xml:space="preserve">
+    <value>Deine Daten</value>
+  </data>
+  <data name="Storage.Usage" xml:space="preserve">
+    <value>Sie belegen {0} MB.</value>
   </data>
   <data name="Summary.GettingThere" xml:space="preserve">
     <value>{0} %: auf gutem Weg</value>

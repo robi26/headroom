@@ -1,0 +1,28 @@
+@implements IDisposable
+@inject IPlatform Platform
+
+@* Shown only where the browser offers installing (Chromium-based browsers). *@
+@if (Platform.CanInstall)
+{
+    <section class="card install" aria-labelledby="install-title">
+        <h2 id="install-title">@L["Install.Title"]</h2>
+        <p class="muted">@L["Install.Text"]</p>
+        <button type="button" id="install" class="btn" @onclick="InstallAsync">@L["Install.Button"]</button>
+    </section>
+}
+else if (_installed)
+{
+    <p class="muted" role="status">@L["Install.Done"]</p>
+}
+
+@code {
+    private bool _installed;
+
+    protected override void OnInitialized() => Platform.Changed += OnChanged;
+
+    private async Task InstallAsync() => _installed = await Platform.InstallAsync();
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Platform.Changed -= OnChanged;
+}
