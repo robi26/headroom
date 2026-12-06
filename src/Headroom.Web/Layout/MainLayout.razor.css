@@ -87,3 +87,54 @@
   background: color-mix(in srgb, var(--b) 10%, var(--panel));
 }
 .language-confirm p { max-width: 70ch; }
+
+.update-ready {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) max(16px, 3vw);
+  border-bottom: 1px solid var(--a);
+  background: color-mix(in srgb, var(--a) 10%, var(--panel));
+}
+.update-ready p { margin: 0; max-width: 70ch; }
+
+/* Phones: brand, listening chip and language on one row, the sections on the next (M4). A level that
+   is set shrinks to its icon; one that still needs setting keeps its text, as it asks for action. */
+@media (max-width: 640px) {
+  .topbar {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: var(--space-2) var(--space-2);
+    padding: 10px 16px 8px;
+  }
+
+  .brand { grid-row: 1; grid-column: 1; }
+  .listening { grid-row: 1; grid-column: 2; margin-left: 0; min-height: 32px; }
+  .language { grid-row: 1; grid-column: 3; }
+
+  .nav {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+
+  .nav ::deep a { padding: var(--space-2) 10px; }
+
+  .listening:not(.unset) .listening-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .page {
+    padding-top: var(--space-5);
+    gap: var(--space-5);
+  }
+}

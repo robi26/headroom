@@ -4,8 +4,9 @@
 //
 // Usually started by tests/e2e/run.sh, which also starts the app and geckodriver.
 //   node tests/e2e/smoke.mjs --app http://localhost:5280 --webdriver http://localhost:4444 --out tests/e2e/artifacts
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const { values: args } = parseArgs({
@@ -99,20 +100,50 @@ async function screenshot(name) {
   writeFileSync(`${OUT}/${name}.png`, Buffer.from(png, 'base64'));
 }
 
+/** axe-core, installed with the audio engine's dev dependencies (npm ci in src/audio-engine). */
+const AXE = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../src/audio-engine/node_modules/axe-core/axe.min.js'), 'utf8');
+/** Accessibility problems found so far, per screen. */
+const a11y = {};
+
+/** Runs axe (WCAG 2.1 A and AA rules) on the page as it is now and records what it finds. */
+async function audit(name) {
+  await wd('POST', s('/timeouts'), { script: 30000 });
+  const found = await wd('POST', s('/execute/async'), {
+    args: [AXE],
+    script: `const done = arguments[arguments.length - 1];
+      if (!window.axe) (0, eval)(arguments[0]);
+      axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } })
+        .then((r) => done(r.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.slice(0, 4).map((n) => n.target.join(' ')), help: v.help }))))
+        .catch((e) => done([{ id: 'axe-error', nodes: [], help: String(e) }]));`,
+  });
+  if (found.length) a11y[name] = found;
+}
+
+/** Screenshot plus accessibility check of a screen the test reached. */
+async function look(name) {
+  await screenshot(name);
+  await audit(name);
+}
+
+/** Wider than the window: something forces sideways scrolling. */
+const overflow = () => exec(`const w = document.documentElement.clientWidth;
+  return [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > w + 1; })
+    .slice(0, 5).map((e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ').join('.') : '') + ' ' + Math.round(e.getBoundingClientRect().right));`);
+
 /** Sum of alpha over the plot canvas: > 0 once something is drawn besides the grid. */
 const canvasInk = () =>
   exec(`const c = document.querySelector('.hr-plot__canvas'); if (!c) return -1;
         const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
         let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n;`);
 
-try {
-  await waitFor('geckodriver', async () => (await fetch(`${WD}/status`)).ok);
+/** A new Firefox session with a fresh profile. */
+async function startBrowser(width, height) {
   const created = await wd('POST', '/session', {
     capabilities: {
       alwaysMatch: {
         browserName: 'firefox',
         'moz:firefoxOptions': {
-          args: ['-headless', '-width=1440', '-height=1100'],
+          args: ['-headless', `-width=${width}`, `-height=${height}`],
           prefs: {
             'media.autoplay.default': 0,
             'media.autoplay.blocking_policy': 0,
@@ -124,7 +155,12 @@ try {
     },
   });
   session = created.sessionId;
-  await wd('POST', s('/window/rect'), { width: 1440, height: 1100 });
+  await wd('POST', s('/window/rect'), { width, height });
+}
+
+try {
+  await waitFor('geckodriver', async () => (await fetch(`${WD}/status`)).ok);
+  await startBrowser(1440, 1100);
 
   // 0. Can this browser run Web Audio at all? (CI machines have no sound card.)
   await go('/');
@@ -211,7 +247,7 @@ try {
   });
   check('eq: adding a band adds a node', afterAdd === 5, afterAdd);
   check('eq: no Blazor error', !(await blazorError()));
-  await screenshot('eq-playground');
+  await look('eq-playground');
   await click('#eq-play');
 
   // 3b. Own track: pick a file, play it, still there after a reload
@@ -229,7 +265,7 @@ try {
   const trackMeter = await waitFor('track meter', async () => { const t = await meterText(); return t && t.startsWith('RMS') ? t : null; }, 5000).catch(() => meterText());
   check('track: it plays (output meter shows a level)', String(trackMeter).startsWith('RMS'), trackMeter);
   check('track: no Blazor error or audio problem', !(await blazorError()) && !(await exec("return [...document.querySelectorAll('[role=alert]')].some((e) => e.textContent.includes('Audio problem'))")));
-  await screenshot('eq-own-track');
+  await look('eq-own-track');
   await click('#eq-play');
   await go('/explore/eq');
   const restored = await waitFor('track after reload', () => text('.track[aria-pressed=true] .track-name'));
@@ -243,7 +279,7 @@ try {
     return t && t.includes('Q 4.32') ? t : null;
   });
   check('experiment: first step preset is on the plot', true, preset);
-  await screenshot('eq-experiment');
+  await look('eq-experiment');
 
   // 5. Tone generator
   await go('/explore/tone');
@@ -263,7 +299,7 @@ try {
   check('tone: output meter shows a level while playing', String(toneMeter).startsWith('RMS'), toneMeter);
   check('tone: button shows Stop while playing', (await exec("return document.getElementById('tone-play').getAttribute('aria-label')")) === 'Stop');
   check('tone: no Blazor error', !(await blazorError()));
-  await screenshot('tone-generator');
+  await look('tone-generator');
   await click('#tone-play');
 
   // 6. Train: question with the spectrum hidden, result reveal, answers stored in IndexedDB
@@ -271,7 +307,7 @@ try {
   await click('#start-eq-band');
   await waitFor('exercise question', () => text('#check'));
   check('train: the spectrum is hidden while the question is open', (await exec("return document.querySelectorAll('.hr-plot').length")) === 0);
-  await screenshot('train-question');
+  await look('train-question');
   await click('#exercise-play');
   await exec("document.querySelectorAll('.key')[1].click()");
   await click('#check');
@@ -295,7 +331,7 @@ try {
   });
   check('train: session and answer are stored in IndexedDB', stored.results === 1 && stored.sessions?.[0]?.answered === 1, stored);
   check('train: no Blazor error', !(await blazorError()));
-  await screenshot('train-result');
+  await look('train-result');
   await click('#next');
   check('train: next question', (await waitFor('question 2', async () => ((await text('h1')) ?? '').includes('Question 2') && text('h1'))).includes('Question 2'));
   await click('#exercise-play');
@@ -316,7 +352,7 @@ try {
   check('correction: frequency moves, the locked gain stays', gainOf(moved) === gainOf(node), { before: node, after: moved });
   await sleep(600);
   check('correction: the plot draws your EQ while the question is open', (await canvasInk()) > 300, await canvasInk());
-  await screenshot('correction-question');
+  await look('correction-question');
   await click('#check');
   const correctionVerdict = await waitFor('correction verdict', () => text('#verdict-title'));
   await sleep(1000);
@@ -337,7 +373,7 @@ try {
   });
   check('correction: the answer with both EQs is stored', correctionStored?.hidden === 1 && correctionStored?.answer === 1, correctionStored);
   check('correction: no Blazor error', !(await blazorError()));
-  await screenshot('correction-result');
+  await look('correction-result');
   await click('#exercise-play');
 
   // 8. Ring out: a ring builds up after Play. Sweeping the notch must not find it (only a committed
@@ -367,7 +403,7 @@ try {
   const ringMarkers = await exec("return [...document.querySelectorAll('.hr-plot__marker')].map((m) => m.textContent)");
   check('ring out: the result marks the ring and the cuts', ringMarkers.some((m) => m.startsWith('Ring')) && ringMarkers.filter((m) => m.startsWith('Cut')).length >= 1, ringMarkers);
   check('ring out: the result shows the spectrum', (await canvasInk()) > 1000, await canvasInk());
-  await screenshot('ring-out-result');
+  await look('ring-out-result');
   check('ring out: no Blazor error', !(await blazorError()));
   await click('#exercise-play');
 
@@ -383,18 +419,18 @@ try {
     return t.includes('20 Hz') ? null : t;
   });
   check('high-pass: the slider moves your HPF on the plot', hpfNode.includes('High-pass 24 dB/oct'), hpfNode);
-  await screenshot('high-pass-question');
+  await look('high-pass-question');
   await click('#check');
   const hpfVerdict = await waitFor('hpf verdict', () => text('#verdict-title'));
   await sleep(600);
   check('high-pass: the result draws the reference and yours', (await canvasInk()) > 1000, { hpfVerdict, ink: await canvasInk() });
-  await screenshot('high-pass-result');
+  await look('high-pass-result');
   check('high-pass: no Blazor error', !(await blazorError()));
   await click('#exercise-play');
 
   await go('/train');
   await waitFor('recent sessions', () => text('.recent'));
-  await screenshot('train');
+  await look('train');
 
   // 9b. Progress (M4): the answers above are counted from IndexedDB, per exercise
   await go('/progress');
@@ -403,8 +439,10 @@ try {
   check('progress: every exercise answered above has its card', ['EQ boost/cut ID', 'EQ correction', 'Ring out', 'High-pass'].every((n) => cards.includes(n)), { totals, cards });
   check('progress: the band chart shows the band that was asked', (await exec("return document.querySelectorAll('#stats-card-eq-band .band').length")) >= 1);
   check('progress: the ring out regions are listed', ((await text('#stats-card-ring-out .regions')) ?? '').includes('Hz'), await text('#stats-card-ring-out .regions'));
+  const storage = await waitFor('your data', () => text('#storage'));
+  check('progress: "Your data" says whether the browser keeps it and how much it is', / MB\./.test(storage), storage);
   check('progress: no Blazor error', !(await blazorError()));
-  await screenshot('progress');
+  await look('progress');
 
   // 10. German (ADR-0014): switch in the header; the page reloads in German and keeps it after a reload
   const switchLanguage = (code) => exec("const s = document.querySelector('.language select'); s.value = arguments[0]; s.dispatchEvent(new Event('change', { bubbles: true }));", [code]);
@@ -425,7 +463,7 @@ try {
   check('german: still German after a full page load', deRing.startsWith('Feedback 1 von'), deRing);
   const deInk = await waitFor('German plot', async () => { const ink = await canvasInk(); return ink > 0 ? ink : null; }, 8000).catch(() => canvasInk());
   check('german: the plot with the notch is drawn', deInk > 0, deInk);
-  await screenshot('ring-out-de');
+  await look('ring-out-de');
   check('german: no Blazor error', !(await blazorError()));
   await switchLanguage('en');
   // A ring-out session is running here: the switch asks first, since the reload ends it.
@@ -437,7 +475,53 @@ try {
 
   await go('/');
   await sleep(500);
-  await screenshot('home');
+  await look('home');
+
+  // 11. Phone width (M4): no page scrolls sideways, and the screens pass axe there too. Firefox
+  // windows are at least 500 px wide, so the app runs in a 390 × 844 frame over one of its own pages
+  // (same origin, so the listening setup is there).
+  await go('/not-found');
+  await waitFor('host page', () => text('h1'));
+  await exec(`const f = document.createElement('iframe'); f.id = 'phone'; f.title = 'phone';
+    f.style.cssText = 'position:fixed;inset:0 auto auto 0;width:390px;height:844px;border:0;z-index:99999;background:#101318';
+    document.body.append(f);`);
+  const frame = await find('#phone');
+  const intoFrame = () => wd('POST', s('/frame'), { id: { [ELEMENT]: frame } });
+  const outOfFrame = () => wd('POST', s('/frame/parent'), {});
+  const wide = {};
+  const phone = async (name) => {
+    await sleep(400);
+    const over = await overflow();
+    if (over.length) wide[name] = over;
+    await audit(`phone-${name}`);
+    await outOfFrame();
+    const png = await wd('GET', s(`/element/${frame}/screenshot`));
+    writeFileSync(`${OUT}/phone-${name}.png`, Buffer.from(png, 'base64'));
+  };
+  const open = async (url) => {
+    await exec("document.getElementById('phone').src = arguments[0];", [APP + url]);
+    await sleep(300);
+    await intoFrame();
+  };
+  await open('/');
+  check('phone: the frame is phone-wide', (await waitFor('frame width', () => exec('return document.documentElement.clientWidth'))) === 390);
+  await outOfFrame();
+  for (const [name, url, ready] of [
+    ['home', '/', 'h1'], ['explore', '/explore', '.experiments'], ['eq', '/explore/eq', '#eq-play'], ['tone', '/explore/tone', '#tone-play'],
+    ['train', '/train', '#start-ring-out'], ['progress', '/progress', '#stats-totals'], ['setup', '/setup', '#setup-save'],
+  ]) {
+    await open(url);
+    await waitFor(`${name} at phone width`, () => exec('return !!document.querySelector(arguments[0]);', [ready]));
+    await phone(name);
+  }
+  for (const kind of ['eq-band', 'eq-correction', 'ring-out', 'high-pass']) {
+    await open('/train');
+    await click(`#start-${kind}`);
+    await waitFor(`${kind} question at phone width`, () => exec("return !!document.querySelector('#exercise-play')"));
+    await phone(`${kind}-question`);
+  }
+  check('phone: no page scrolls sideways at 390 px', Object.keys(wide).length === 0, wide);
+  check('accessibility: axe finds no WCAG 2.1 A/AA problems', Object.keys(a11y).length === 0, a11y);
 } catch (error) {
   check('run completed', false, error.message);
   if (session) {

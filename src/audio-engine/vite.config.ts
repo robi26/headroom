@@ -6,6 +6,7 @@ import { defineConfig } from 'vitest/config';
 //   storage.js          IndexedDB settings, sessions and results (ADR-0004)
 //   shortcuts.js        page-wide keyboard shortcuts for exercises
 //   page.js             browser languages and the document language (ADR-0014)
+//   pwa.js              updates and installing the app (M4)
 export default defineConfig({
   build: {
     lib: {
@@ -15,6 +16,7 @@ export default defineConfig({
         storage: 'src/storage.ts',
         shortcuts: 'src/shortcuts.ts',
         page: 'src/page.ts',
+        pwa: 'src/pwa.ts',
       },
       formats: ['es'],
       fileName: (_format, name) => `${name}.js`,

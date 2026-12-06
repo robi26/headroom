@@ -53,6 +53,11 @@ jobs:
         env:
           CONFIGURATION: Release
 
+      - name: Offline test (published build, server stopped)
+        run: tests/e2e/offline.sh
+        env:
+          CONFIGURATION: Release
+
       - name: Upload browser smoke test screenshots and logs
         if: failure()
         uses: actions/upload-artifact@v4

@@ -124,7 +124,7 @@ export class AnalyzerPlot {
 
   setSelected(index: number): void {
     this.selected = clamp(index, 0, Math.max(0, this.bands.length - 1));
-    this.nodes.forEach((node, i) => node.setAttribute('aria-selected', String(i === this.selected)));
+    this.nodes.forEach((node, i) => node.setAttribute('aria-current', String(i === this.selected)));
   }
 
   setOptions(options: PlotOptions): void {
@@ -264,7 +264,7 @@ export class AnalyzerPlot {
       if (!band) return;
       node.style.left = `${freqToUnit(band.frequencyHz) * this.width}px`;
       node.style.top = `${clamp(this.eqY(band.gainDb), 10, this.height - 10)}px`;
-      node.setAttribute('aria-selected', String(i === this.selected));
+      node.setAttribute('aria-current', String(i === this.selected));
       node.setAttribute('aria-valuenow', band.gainDb.toFixed(1));
       node.setAttribute('aria-valuetext', describeBand(i, band));
       node.setAttribute('aria-label', t('band', i + 1));

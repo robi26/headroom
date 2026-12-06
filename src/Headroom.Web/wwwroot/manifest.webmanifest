@@ -1,12 +1,18 @@
 {
   "name": "Headroom",
   "short_name": "Headroom",
-  "description": "Learn and train audio technician skills.",
+  "description": "Ear training for front-of-house sound engineers: ring out feedback, set high-pass filters, correct EQ by ear and learn the frequency map.",
+  "lang": "en",
   "id": "./",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#101318",
   "theme_color": "#0C0F13",
+  "categories": [
+    "education",
+    "music"
+  ],
   "prefer_related_applications": false,
   "icons": [
     {

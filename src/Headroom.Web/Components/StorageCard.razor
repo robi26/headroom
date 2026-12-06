@@ -1,0 +1,61 @@
+@using System.Globalization
+@inject IPlatform Platform
+
+@* Whether the browser may clear progress and tracks when space runs low (ADR-0004), and a way to ask it not to. *@
+@if (_status is { Supported: true } status)
+{
+    <section class="card storage" aria-labelledby="storage-title" id="storage">
+        <h2 id="storage-title">@L["Storage.Title"]</h2>
+        <p class="muted">
+            @(status.Persisted ? L["Storage.Kept"] : L["Storage.MayClear"])
+            @L["Storage.Usage", Megabytes(status.UsageBytes)]
+        </p>
+        @if (!status.Persisted)
+        {
+            <button type="button" id="persist" class="btn" disabled="@_asking" @onclick="PersistAsync">@L["Storage.Keep"]</button>
+        }
+        @if (_refused)
+        {
+            <p class="muted small" role="status">@L["Storage.Refused"]</p>
+        }
+    </section>
+}
+
+@code {
+    private StorageStatus? _status;
+    private bool _asking;
+    private bool _refused;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _status = await Platform.GetStorageAsync();
+        }
+        catch (JSException)
+        {
+            // No Storage API: nothing to show or ask.
+        }
+    }
+
+    private async Task PersistAsync()
+    {
+        _asking = true;
+        try
+        {
+            _refused = !await Platform.PersistAsync();
+            _status = await Platform.GetStorageAsync();
+        }
+        catch (JSException)
+        {
+            _refused = true;
+        }
+        finally
+        {
+            _asking = false;
+        }
+    }
+
+    private static string Megabytes(long bytes) =>
+        (bytes / 1_000_000.0).ToString(bytes < 10_000_000 ? "0.0" : "0", CultureInfo.InvariantCulture);
+}

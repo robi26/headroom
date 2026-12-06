@@ -205,7 +205,7 @@ public class ExerciseTests : WebTestContext
         var cut = RenderExercise();
 
         Assert.Equal(8, cut.FindAll(".key").Count);
-        Assert.Equal("125", cut.FindAll(".key")[0].TextContent.Trim());
+        Assert.Equal("125", cut.FindAll(".key .mono")[0].TextContent.Trim());
     }
 
     [Fact]
@@ -296,7 +296,7 @@ public class ExerciseTests : WebTestContext
 
         Assert.NotSame(old, Training.Active);
         Assert.Equal((2, PlaybackDevice.PhoneSpeakers), (Training.Active!.Level.Number, Training.ActiveRecord!.Device));
-        Assert.Equal("250", cut.FindAll(".key")[0].TextContent.Trim());
+        Assert.Equal("250", cut.FindAll(".key .mono")[0].TextContent.Trim());
     }
 
     [Fact]

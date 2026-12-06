@@ -22,6 +22,7 @@ builder.Services.AddScoped<IExperimentCatalog, HttpExperimentCatalog>();
 builder.Services.AddScoped<IProgressStore, JsProgressStore>();
 builder.Services.AddScoped<ITrackLibrary, JsTrackLibrary>();
 builder.Services.AddScoped<TrainingService>();
+builder.Services.AddScoped<Headroom.Web.Platform.IPlatform, Headroom.Web.Platform.JsPlatform>();
 builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
 builder.Services.AddScoped<LanguageService>();
 
