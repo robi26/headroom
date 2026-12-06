@@ -823,9 +823,6 @@
   <data name="Progress.Question" xml:space="preserve">
     <value>Question {0}: {1}</value>
   </data>
-  <data name="Progress.Soon" xml:space="preserve">
-    <value>Statistics per band and level history arrive in milestone M4.</value>
-  </data>
   <data name="Ring.Above" xml:space="preserve">
     <value>{0} above it</value>
   </data>
@@ -1021,6 +1018,165 @@
   <data name="Source.YourTrack" xml:space="preserve">
     <value>Your track</value>
   </data>
+  <data name="Stats.All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="Stats.AverageOff" xml:space="preserve">
+    <value>Average distance</value>
+  </data>
+  <data name="Stats.BandAria" xml:space="preserve">
+    <value>{0}: {1} of {2} answers exact</value>
+  </data>
+  <data name="Stats.BandTitle" xml:space="preserve">
+    <value>{0} · {1} named exactly</value>
+  </data>
+  <data name="Stats.BandsLabel" xml:space="preserve">
+    <value>Named exactly, per octave band</value>
+  </data>
+  <data name="Stats.BoostsCuts" xml:space="preserve">
+    <value>Boosts found: {0} · cuts found: {1}</value>
+  </data>
+  <data name="Stats.ConfusedWith" xml:space="preserve">
+    <value>Most often taken for {0}.</value>
+  </data>
+  <data name="Stats.CutsText" xml:space="preserve">
+    <value>You find cuts clearly less often than boosts. A cut takes something away: listen for what is missing, not for what stands out.</value>
+  </data>
+  <data name="Stats.CutsTitle" xml:space="preserve">
+    <value>Cuts · {0} found</value>
+  </data>
+  <data name="Stats.EmptyPeriodText" xml:space="preserve">
+    <value>Choose a longer period, or train a round.</value>
+  </data>
+  <data name="Stats.EmptyPeriodTitle" xml:space="preserve">
+    <value>No training in this period</value>
+  </data>
+  <data name="Stats.EmptyText" xml:space="preserve">
+    <value>Answer a few questions in Train. Every answer is counted here, per band and per exercise, and your weak spots appear once there is enough to tell.</value>
+  </data>
+  <data name="Stats.EmptyTitle" xml:space="preserve">
+    <value>Nothing to show yet</value>
+  </data>
+  <data name="Stats.FirstCutBias" xml:space="preserve">
+    <value>Your first cut is {0} too {1} on average</value>
+  </data>
+  <data name="Stats.GoTrain" xml:space="preserve">
+    <value>Go to Train</value>
+  </data>
+  <data name="Stats.Heading" xml:space="preserve">
+    <value>How your ears are doing</value>
+  </data>
+  <data name="Stats.High" xml:space="preserve">
+    <value>high</value>
+  </data>
+  <data name="Stats.HighPassBiasLine" xml:space="preserve">
+    <value>You set the HPF {0} too {1} on average</value>
+  </data>
+  <data name="Stats.HpfHighText" xml:space="preserve">
+    <value>Too high thins the channel out. Listen for the body you take away, not only for the rumble.</value>
+  </data>
+  <data name="Stats.HpfLowText" xml:space="preserve">
+    <value>Too low leaves rumble and stage noise in. Listen to the lowest octave of the channel.</value>
+  </data>
+  <data name="Stats.LegendFew" xml:space="preserve">
+    <value>Fewer than {0} answers</value>
+  </data>
+  <data name="Stats.LegendGood" xml:space="preserve">
+    <value>Half or more</value>
+  </data>
+  <data name="Stats.LegendWeak" xml:space="preserve">
+    <value>Less than half: weak spot</value>
+  </data>
+  <data name="Stats.ListenBoost" xml:space="preserve">
+    <value>Hear a boost at {0} in the EQ</value>
+  </data>
+  <data name="Stats.ListenTone" xml:space="preserve">
+    <value>Listen to {0} in the tone generator</value>
+  </data>
+  <data name="Stats.LocalNote" xml:space="preserve">
+    <value>Everything is counted in this browser; nothing is sent anywhere.</value>
+  </data>
+  <data name="Stats.Low" xml:space="preserve">
+    <value>low</value>
+  </data>
+  <data name="Stats.MedianTime" xml:space="preserve">
+    <value>Typical time</value>
+  </data>
+  <data name="Stats.MissedCuts" xml:space="preserve">
+    <value>Cuts off per ring</value>
+  </data>
+  <data name="Stats.Month" xml:space="preserve">
+    <value>30 days</value>
+  </data>
+  <data name="Stats.NoWeakSpots" xml:space="preserve">
+    <value>No weak spots right now. A band or habit shows up here once it has at least {0} answers and goes wrong more often than not.</value>
+  </data>
+  <data name="Stats.Period" xml:space="preserve">
+    <value>Period</value>
+  </data>
+  <data name="Stats.PointsShare" xml:space="preserve">
+    <value>Points</value>
+  </data>
+  <data name="Stats.Pulled" xml:space="preserve">
+    <value>Pulled</value>
+  </data>
+  <data name="Stats.Questions" xml:space="preserve">
+    <value>Questions</value>
+  </data>
+  <data name="Stats.Region" xml:space="preserve">
+    <value>Range</value>
+  </data>
+  <data name="Stats.RegionText" xml:space="preserve">
+    <value>Rings in this range often get away. Sweep a narrow boost through it on pink noise to learn how its frequencies sound.</value>
+  </data>
+  <data name="Stats.RegionTitle" xml:space="preserve">
+    <value>Feedback {0}–{1} · {2} pulled</value>
+  </data>
+  <data name="Stats.RegionsCaption" xml:space="preserve">
+    <value>Feedback by frequency region</value>
+  </data>
+  <data name="Stats.RingHighText" xml:space="preserve">
+    <value>You tend to hear rings higher than they are. Compare a tone with the octave below it.</value>
+  </data>
+  <data name="Stats.RingLowText" xml:space="preserve">
+    <value>You tend to hear rings lower than they are. Compare a tone with the octave above it.</value>
+  </data>
+  <data name="Stats.Rings" xml:space="preserve">
+    <value>Rings</value>
+  </data>
+  <data name="Stats.Scattered" xml:space="preserve">
+    <value>The wrong answers are spread out: learn the band itself first.</value>
+  </data>
+  <data name="Stats.Sessions" xml:space="preserve">
+    <value>Sessions</value>
+  </data>
+  <data name="Stats.TrainThis" xml:space="preserve">
+    <value>Train this</value>
+  </data>
+  <data name="Stats.TrendLabel" xml:space="preserve">
+    <value>Points in your last {0} sessions: from {1} to {2}</value>
+  </data>
+  <data name="Stats.TryAnExperiment" xml:space="preserve">
+    <value>Try the guided experiment</value>
+  </data>
+  <data name="Stats.TryExperiment" xml:space="preserve">
+    <value>Try: {0}</value>
+  </data>
+  <data name="Stats.Unavailable" xml:space="preserve">
+    <value>Your progress could not be read: {0}</value>
+  </data>
+  <data name="Stats.UpToLevel" xml:space="preserve">
+    <value>up to level {0}</value>
+  </data>
+  <data name="Stats.Weak" xml:space="preserve">
+    <value>weak spot</value>
+  </data>
+  <data name="Stats.WeakSpots" xml:space="preserve">
+    <value>Weak spots</value>
+  </data>
+  <data name="Stats.Week" xml:space="preserve">
+    <value>7 days</value>
+  </data>
   <data name="Summary.GettingThere" xml:space="preserve">
     <value>{0} %: getting there</value>
   </data>
@@ -1151,7 +1307,7 @@
     <value>Recent sessions</value>
   </data>
   <data name="Train.RecentNote" xml:space="preserve">
-    <value>Statistics per band follow in a later milestone. Everything stays in this browser.</value>
+    <value>Statistics per band and your weak spots are under Progress. Everything stays in this browser.</value>
   </data>
   <data name="Train.ResumeLine" xml:space="preserve">
     <value>{0} · level {1} · {2} of {3} answered · {4} points</value>

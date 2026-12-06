@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Headroom.Core.Progress;
 using Headroom.Core.Training;
 using Headroom.Web.Storage;
 using Microsoft.JSInterop;
@@ -63,6 +64,13 @@ public sealed class FakeProgressStore : IProgressStore
     {
         ThrowIfUnavailable();
         return Task.FromResult<IReadOnlyList<ResultRecord>>([.. Results.Where(r => r.SessionId == sessionId).OrderBy(r => r.QuestionIndex)]);
+    }
+
+    public Task<ProgressData> GetAllAsync()
+    {
+        ThrowIfUnavailable();
+        var answers = AnswerRecords.Parse(_results.Select(r => JsonDocument.Parse(r.Json).RootElement));
+        return Task.FromResult(new ProgressData(Sessions, answers));
     }
 
     private List<T> Of<T>() => [.. _results.Where(r => r.Type == typeof(T)).Select(r => JsonSerializer.Deserialize<T>(r.Json, Web)!)];

@@ -1,7 +1,270 @@
 @page "/progress"
+@inject IProgressStore Store
+@inject TimeProvider Time
+@inject IExperimentCatalog Experiments
+@using System.Globalization
+@using Headroom.Core.Formatting
+@using Headroom.Core.Frequencies
+@using Headroom.Core.Progress
+@using Headroom.Web.Experiments
+@using Headroom.Web.Storage
 
 <PageTitle>@L["Progress.Heading"] · Headroom</PageTitle>
 
-<span class="label">@L["Nav.Progress"]</span>
-<h1>@L["Progress.Heading"]</h1>
-<p class="muted">@L["Progress.Soon"]</p>
+<div class="page-head">
+    <div class="titles">
+        <span class="label">@L["Nav.Progress"]</span>
+        <h1>@L["Stats.Heading"]</h1>
+    </div>
+    @if (_report is { IsEmpty: false } || _period != StatsPeriod.All)
+    {
+        <SegmentedControl TValue="StatsPeriod" Label="@L["Stats.Period"]" Options="PeriodOptions" Value="_period" ValueChanged="SetPeriod" />
+    }
+</div>
+
+@if (_data is null && _error is null)
+{
+    <p class="muted" role="status">@L["Common.Loading"]</p>
+}
+else if (_error is not null)
+{
+    <p class="error" role="alert">@L["Stats.Unavailable", _error]</p>
+}
+else if (_report is { IsEmpty: true })
+{
+    <section class="card empty" id="stats-empty">
+        <h2>@(_period == StatsPeriod.All ? L["Stats.EmptyTitle"] : L["Stats.EmptyPeriodTitle"])</h2>
+        <p class="muted">@(_period == StatsPeriod.All ? L["Stats.EmptyText"] : L["Stats.EmptyPeriodText"])</p>
+        <a class="btn primary" href="train">@L["Stats.GoTrain"]</a>
+    </section>
+}
+else if (_report is { } report)
+{
+    <dl class="totals" id="stats-totals">
+        <div><dt class="label">@L["Stats.Sessions"]</dt><dd class="mono">@report.Totals.Sessions</dd></div>
+        <div><dt class="label">@L["Stats.Questions"]</dt><dd class="mono">@report.Totals.Questions</dd></div>
+        <div><dt class="label">@L["Stats.PointsShare"]</dt><dd class="mono">@Percent(report.Totals.Accuracy)</dd></div>
+    </dl>
+
+    <section class="card weak" aria-labelledby="weak-title" id="weak-spots">
+        <h2 id="weak-title">@L["Stats.WeakSpots"]</h2>
+        @if (report.WeakSpots.Count == 0)
+        {
+            <p class="muted">@L["Stats.NoWeakSpots", ProgressStats.MinAnswers]</p>
+        }
+        else
+        {
+            <ul role="list">
+                @foreach (var spot in report.WeakSpots)
+                {
+                    var (title, text, exploreHref, exploreText) = Describe(spot);
+                    <li class="spot">
+                        <span class="spot-kind label">@L.ExerciseName(spot.Kind)</span>
+                        <strong class="spot-title">@title</strong>
+                        <span class="muted">@text</span>
+                        <span class="spot-links">
+                            @if (exploreHref is not null)
+                            {
+                                <a href="@exploreHref">@exploreText →</a>
+                            }
+                            <a href="@($"train/{ExerciseCatalog.Slug(spot.Kind)}")">@L["Stats.TrainThis"] →</a>
+                        </span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <div class="exercises">
+        @foreach (var exercise in report.Exercises)
+        {
+            var slug = ExerciseCatalog.Slug(exercise.Kind);
+            <section class="card exercise" aria-labelledby="@($"stats-{slug}")" id="@($"stats-card-{slug}")">
+                <div class="exercise-head">
+                    <h2 id="@($"stats-{slug}")">@L.ExerciseName(exercise.Kind)</h2>
+                    <span class="mono muted small">@L["Stats.UpToLevel", exercise.HighestLevel]</span>
+                </div>
+                <dl class="figures">
+                    <div><dt class="label">@L["Stats.PointsShare"]</dt><dd class="mono">@Percent(exercise.Accuracy)</dd></div>
+                    <div><dt class="label">@L["Stats.Sessions"]</dt><dd class="mono">@exercise.Sessions</dd></div>
+                    <div><dt class="label">@L["Stats.Questions"]</dt><dd class="mono">@exercise.Questions</dd></div>
+                </dl>
+                @if (exercise.Trend.Count >= 2)
+                {
+                    <figure class="trend">
+                        <svg viewBox="0 0 240 56" preserveAspectRatio="none" role="img" aria-label="@TrendLabel(exercise)">
+                            <line x1="0" y1="28" x2="240" y2="28" class="mid" />
+                            <polyline points="@TrendPoints(exercise.Trend)" />
+                        </svg>
+                        <figcaption class="mono muted small">@TrendLabel(exercise)</figcaption>
+                    </figure>
+                }
+
+                @switch (exercise.Kind)
+                {
+                    case ExerciseKind.FrequencyRecognition:
+                        <BandBars Bands="report.FrequencyBands" />
+                        break;
+                    case ExerciseKind.EqBandId:
+                        <BandBars Bands="report.EqBands" />
+                        @if (CutsLine(report.EqBands) is { } cuts)
+                        {
+                            <p class="muted small">@cuts</p>
+                        }
+                        break;
+                    case ExerciseKind.RingOut when report.RingOut is { } ring:
+                        <dl class="figures">
+                            <div><dt class="label">@L["Stats.Pulled"]</dt><dd class="mono">@Percent(ring.Share)</dd></div>
+                            <div><dt class="label">@L["Stats.MedianTime"]</dt><dd class="mono">@(ring.MedianSeconds is { } m ? Seconds(m) : "–")</dd></div>
+                            <div><dt class="label">@L["Stats.MissedCuts"]</dt><dd class="mono">@ring.AverageMisses.ToString("0.0", CultureInfo.InvariantCulture)</dd></div>
+                        </dl>
+                        <table class="regions">
+                            <caption class="sr-only">@L["Stats.RegionsCaption"]</caption>
+                            <thead><tr><th scope="col">@L["Stats.Region"]</th><th scope="col" class="num">@L["Stats.Rings"]</th><th scope="col" class="num">@L["Stats.Pulled"]</th><th scope="col" class="num">@L["Stats.MedianTime"]</th></tr></thead>
+                            <tbody>
+                                @foreach (var region in ring.Regions)
+                                {
+                                    <tr><td class="mono">@AudioFormat.Hz(region.LowHz)–@AudioFormat.Hz(region.HighHz)</td><td class="num mono">@region.Count</td><td class="num mono">@Percent(region.Share)</td><td class="num mono">@(region.MedianSeconds is { } r ? Seconds(r) : "–")</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                        @if (ring.FirstCutBiasOctaves is { } bias && ring.FirstCuts >= ProgressStats.MinAnswers)
+                        {
+                            <p class="muted small">@BiasLine("Stats.FirstCutBias", bias)</p>
+                        }
+                        break;
+                    case ExerciseKind.HighPass when report.HighPass is { } hpf:
+                        <dl class="figures">
+                            <div><dt class="label">@L["Stats.AverageOff"]</dt><dd class="mono">@L.OctaveDistance(hpf.AverageOctavesOff)</dd></div>
+                        </dl>
+                        @if (hpf.Count >= ProgressStats.MinAnswers)
+                        {
+                            <p class="muted small">@BiasLine("Stats.HighPassBiasLine", hpf.BiasOctaves)</p>
+                        }
+                        break;
+                }
+            </section>
+        }
+    </div>
+
+    <p class="muted small">@L["Stats.LocalNote"]</p>
+}
+
+@code {
+    private enum StatsPeriod { Week, Month, All }
+
+    private ProgressData? _data;
+    private ProgressReport? _report;
+    private string? _error;
+    private StatsPeriod _period = StatsPeriod.Month;
+    private IReadOnlyDictionary<string, string> _experimentTitles = new Dictionary<string, string>();
+
+    private IReadOnlyList<SegmentOption<StatsPeriod>> PeriodOptions =>
+    [
+        new(StatsPeriod.Week, L["Stats.Week"]),
+        new(StatsPeriod.Month, L["Stats.Month"]),
+        new(StatsPeriod.All, L["Stats.All"]),
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _data = await Store.GetAllAsync();
+        }
+        catch (Microsoft.JSInterop.JSException ex)
+        {
+            _error = ex.Message;
+            return;
+        }
+
+        try
+        {
+            _experimentTitles = (await Experiments.GetAllAsync()).ToDictionary(e => e.Id, e => e.Title);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException)
+        {
+            // Weak spots still link to the experiments, named generically.
+        }
+
+        // Nothing in the last 30 days: show all of it (older training, or the empty state) rather than an empty month.
+        Compute();
+        if (_report!.IsEmpty)
+        {
+            _period = StatsPeriod.All;
+            Compute();
+        }
+    }
+
+    private void SetPeriod(StatsPeriod period)
+    {
+        _period = period;
+        Compute();
+    }
+
+    private void Compute()
+    {
+        var now = Time.GetUtcNow();
+        DateTimeOffset? since = _period switch
+        {
+            StatsPeriod.Week => now.AddDays(-7),
+            StatsPeriod.Month => now.AddDays(-30),
+            _ => null,
+        };
+        _report = ProgressStats.Compute(_data!, since);
+    }
+
+    private static string Percent(double share) => $"{Math.Round(share * 100):0} %";
+
+    private static string Seconds(double s) => $"{s.ToString("0.0", CultureInfo.InvariantCulture)} s";
+
+    private string TrendLabel(ExerciseProgress exercise) =>
+        L["Stats.TrendLabel", exercise.Trend.Count, Percent(exercise.Trend[0].Accuracy), Percent(exercise.Trend[^1].Accuracy)];
+
+    /// <summary>The trend as SVG points: sessions evenly across, 0–100 % from bottom to top.</summary>
+    private static string TrendPoints(IReadOnlyList<SessionPoint> trend) =>
+        string.Join(' ', trend.Select((p, i) => FormattableString.Invariant($"{i * 240.0 / (trend.Count - 1):0.#},{4 + ((1 - p.Accuracy) * 48):0.#}")));
+
+    private string? CutsLine(IReadOnlyList<BandAccuracy> bands)
+    {
+        var cuts = bands.Sum(b => b.Cuts);
+        var boosts = bands.Sum(b => b.Boosts);
+        return cuts == 0 || boosts == 0
+            ? null
+            : L["Stats.BoostsCuts", Percent((double)bands.Sum(b => b.BoostsExact) / boosts), Percent((double)bands.Sum(b => b.CutsExact) / cuts)].Value;
+    }
+
+    private string BiasLine(string key, double bias) =>
+        L[key, L.OctaveDistance(Math.Abs(bias)), bias >= 0 ? L["Stats.High"] : L["Stats.Low"]];
+
+    /// <summary>Title, explanation and a place in Explore to practise it.</summary>
+    private (string Title, string Text, string? Href, string? HrefText) Describe(WeakSpot spot)
+    {
+        var hz = spot.FrequencyHz is { } f ? AudioFormat.Hz(f) : "";
+        switch (spot.What)
+        {
+            case WeakSpotKind.Band:
+                var confused = spot.ConfusedWithHz is { } c ? L["Stats.ConfusedWith", AudioFormat.Hz(c)].Value : L["Stats.Scattered"].Value;
+                var title = L["Stats.BandTitle", hz, Percent(spot.Share)].Value;
+                var at = Invariant(spot.FrequencyHz!.Value);
+                return spot.Kind == ExerciseKind.FrequencyRecognition
+                    ? (title, confused, $"explore/tone?hz={at}", L["Stats.ListenTone", hz])
+                    : (title, confused, $"explore/eq?f={at}&g=12&q=1.41", L["Stats.ListenBoost", hz]);
+            case WeakSpotKind.Cuts:
+                return (L["Stats.CutsTitle", Percent(spot.Share)], L["Stats.CutsText"], "explore/eq?experiment=boost-versus-cut", Experiment("boost-versus-cut"));
+            case WeakSpotKind.RingRegion:
+                return (L["Stats.RegionTitle", AudioFormat.Hz(spot.LowHz!.Value), AudioFormat.Hz(spot.HighHz!.Value), Percent(spot.Share)], L["Stats.RegionText"],
+                    "explore/eq?experiment=sweep-a-narrow-boost", Experiment("sweep-a-narrow-boost"));
+            case WeakSpotKind.RingBias:
+                return (BiasLine("Stats.FirstCutBias", spot.BiasOctaves!.Value), spot.BiasOctaves > 0 ? L["Stats.RingHighText"] : L["Stats.RingLowText"],
+                    "explore/tone?experiment=octaves", Experiment("octaves"));
+            default:
+                return (BiasLine("Stats.HighPassBiasLine", spot.BiasOctaves!.Value), spot.BiasOctaves > 0 ? L["Stats.HpfHighText"] : L["Stats.HpfLowText"], null, null);
+        }
+    }
+
+    private string Experiment(string id) =>
+        _experimentTitles.TryGetValue(id, out var title) ? L["Stats.TryExperiment", title] : L["Stats.TryAnExperiment"];
+
+    private static string Invariant(double value) => value.ToString(CultureInfo.InvariantCulture);
+}
